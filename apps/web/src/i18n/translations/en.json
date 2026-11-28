@@ -13171,5 +13171,7 @@
   "81aafe06d7fede9a": "Where T3 Code keeps its data and worktrees",
   "9429f8ff8866edac": "CPU",
   "79a21371b8db96da": "Work waits for a free CPU or for the disk, so agents run slowly.",
-  "7403c723c0ec360d": "No projects found"
+  "7403c723c0ec360d": "No projects found",
+  "7fe6ac101c7980f3": "{count} live",
+  "99b7694f849b33f5": "{count} complete"
 }

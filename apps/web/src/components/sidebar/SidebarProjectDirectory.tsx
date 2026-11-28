@@ -1,3 +1,11 @@
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  useQuietThreadShells,
+  useHiddenThreadKeys,
+  useDelegatedUnderParent,
+} from "../../state/entities";
+import { isLatestRunSettled } from "../../session-logic";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { useGT } from "gt-react";
 import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon } from "lucide-react";
@@ -20,6 +28,25 @@ export function SidebarProjectDirectory({
   onNewThread: (event: MouseEvent) => void;
 }) {
   const gt = useGT();
+  const threads = useQuietThreadShells();
+  const hidden = useHiddenThreadKeys();
+  const delegated = useDelegatedUnderParent();
+  const counts = new Map<string, { live: number; complete: number }>();
+  for (const thread of threads) {
+    const key = scopedThreadKey(thread);
+    if (thread.deletedAt !== null || hidden.has(key) || delegated.has(key)) continue;
+    const projectKey = `${thread.environmentId}:${thread.projectId}`;
+    const count = counts.get(projectKey) ?? { live: 0, complete: 0 };
+    if (threadRuntimeIsActive(thread.runtime)) count.live++;
+    else if (
+      thread.latestRun?.status === "completed" &&
+      isLatestRunSettled(thread.latestRun, thread.runtime) &&
+      !thread.hasPendingApprovals &&
+      !thread.hasPendingUserInput
+    )
+      count.complete++;
+    counts.set(projectKey, count);
+  }
   const [query, setQuery] = useState("");
   const visible = projects.filter((project) =>
     project.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
@@ -50,6 +77,16 @@ export function SidebarProjectDirectory({
       </div>
       <ul className="flex flex-col gap-1" aria-label={gt("Projects")}>
         {visible.map((project) => {
+          const totals = project.memberProjectRefs.reduce(
+            (sum, ref) => {
+              const count = counts.get(`${ref.environmentId}:${ref.projectId}`);
+              return {
+                live: sum.live + (count?.live ?? 0),
+                complete: sum.complete + (count?.complete ?? 0),
+              };
+            },
+            { live: 0, complete: 0 },
+          );
           return (
             <li key={project.projectKey}>
               <button
@@ -64,6 +101,20 @@ export function SidebarProjectDirectory({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{project.displayName}</span>
+                  {totals.live > 0 || totals.complete > 0 ? (
+                    <span className="mt-1 flex gap-3 text-xs">
+                      {totals.live > 0 ? (
+                        <span className="text-info">
+                          {gt("{count} live", { count: totals.live })}
+                        </span>
+                      ) : null}
+                      {totals.complete > 0 ? (
+                        <span className="text-success">
+                          {gt("{count} complete", { count: totals.complete })}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </span>
                 <ChevronRightIcon aria-hidden className="size-4 text-sidebar-muted-foreground" />
               </button>

@@ -13163,5 +13163,7 @@
   "81aafe06d7fede9a": "Là où T3 Code conserve ses données et ses worktrees",
   "9429f8ff8866edac": "Processeur",
   "79a21371b8db96da": "Le travail attend un processeur libre ou le disque, les agents sont donc lents.",
-  "7403c723c0ec360d": "Aucun projet trouvé"
+  "7403c723c0ec360d": "Aucun projet trouvé",
+  "7fe6ac101c7980f3": "{count} live",
+  "99b7694f849b33f5": "{count} complete"
 }
