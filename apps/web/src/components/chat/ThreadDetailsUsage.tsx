@@ -60,7 +60,7 @@ function limitTone(left: number): UsageTone {
   return null;
 }
 
-/** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
+/** The selected provider's limit windows. Each row shows usage and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
@@ -177,7 +177,7 @@ function UsageAccessRow({
   );
 }
 
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
+/** The thread's context window. The bar fills as context is used. */
 export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
@@ -185,10 +185,6 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
       : null;
   const threshold = usage.autoCompactThreshold ?? null;
-  const tick =
-    maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
-      ? (threshold / maxTokens) * 100
-      : null;
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
@@ -204,8 +200,6 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           label={gt("Context", { $context: "context window row label" })}
           fill={used}
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
-          tick={tick}
-          muted
           value={
             maxTokens !== null
               ? `${usedTokens} / ${formatContextWindowTokens(maxTokens)}`
@@ -257,17 +251,17 @@ function LimitRow({
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
+  const used = 100 - left;
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={used}
       tone={limitTone(left)}
-      tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt("{left}% left", { left })}
+      value={`${used}%`}
+      ariaValue={gt("{used}% used", { used })}
       opensUsage
       tooltip={
         <>
@@ -299,6 +293,7 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
+  const used = 100 - left;
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt("Signed-in accounts")] : [])];
@@ -314,11 +309,10 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={used}
       tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt("{left}% left", { left })}
+      value={`${used}%`}
+      ariaValue={gt("{used}% used", { used })}
       opensUsage
       tooltip={
         <>
@@ -360,7 +354,6 @@ export function UsageRow({
   label,
   fill,
   tone,
-  tick = null,
   value,
   ariaValue = value,
   tooltip,
@@ -371,8 +364,6 @@ export function UsageRow({
   /** Bar fill from 0 to 100. Null hides the bar. */
   readonly fill: number | null;
   readonly tone: UsageTone;
-  /** A marker on the bar, from 0 to 100. */
-  readonly tick?: number | null;
   readonly value: string;
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
@@ -400,7 +391,12 @@ export function UsageRow({
           {label}
         </span>
         {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+          <span
+            className={cn(
+              "relative h-1 overflow-hidden rounded-full",
+              muted ? "bg-muted-foreground/20" : "bg-primary/15",
+            )}
+          >
             {fill > 0 ? (
               <span
                 className={cn(
@@ -411,16 +407,9 @@ export function UsageRow({
                       ? "bg-warning"
                       : muted
                         ? "bg-muted-foreground"
-                        : "bg-foreground/80",
+                        : "bg-primary",
                 )}
                 style={{ width: `max(${fill}%, 6px)` }}
-              />
-            ) : null}
-            {tick !== null ? (
-              <span
-                aria-hidden
-                className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
-                style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
               />
             ) : null}
           </span>
