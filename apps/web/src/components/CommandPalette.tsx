@@ -65,6 +65,7 @@ import {
   ArrowLeftIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  LayoutGridIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -288,6 +289,7 @@ import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
+import { useChatGridStore } from "../chatGridStore";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import {
   isPickableProjectMember,
@@ -1868,6 +1870,18 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:chat-grid",
+    searchTerms: ["grid", "2x2", "split", "tile", "multiple chats", "layout", "quad"],
+    title: gt("Toggle 2x2 chat grid"),
+    icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "chatGrid.toggle",
+    run: async () => {
+      useChatGridStore.getState().toggle();
     },
   });
 
