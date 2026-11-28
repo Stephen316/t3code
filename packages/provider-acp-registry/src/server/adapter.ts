@@ -19,6 +19,7 @@ import {
   isCopilotLostSessionError,
   makeCopilotSubagentRouting,
 } from "./copilotAcp.ts";
+import { isHopliteCommand, makeHopliteSubagentRouting } from "./hopliteAcp.ts";
 import { prefersHttpMcpTransport } from "./mcpTransport.ts";
 import { defaultInstanceIdForDriver, ProviderDriverKind } from "@t3tools/contracts";
 import { readCustomModelEntries } from "@t3tools/shared/model";
@@ -260,6 +261,11 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
     ? yield* makeKimiPromptOutcomeWatch(options.environment.KIMI_CODE_HOME)
     : undefined;
   const copilotRouting = isCopilot ? makeCopilotSubagentRouting() : undefined;
+  // Hoplite is not in the public registry; it runs as `hoplite acp` from a local command.
+  const isHoplite =
+    registryAgentId === "hoplite" ||
+    (options.settings.source === "local" && isHopliteCommand(options.settings.commandPath));
+  const hopliteRouting = isHoplite ? makeHopliteSubagentRouting() : undefined;
   // Copilot CLI 1.0.105 rejects stdio MCP servers from the client, and Command Code cannot
   // start the stdio bridge on Windows (it spawns MCP commands through cmd.exe, which splits
   // the unquoted "T3 Code (Beta).exe" path). Both take T3's MCP endpoint over ACP HTTP.
@@ -333,6 +339,12 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
           answerablePermissionOptions: devinAnswerablePermissionOptions,
         }
       : {}),
+    ...(hopliteRouting === undefined
+      ? {}
+      : {
+          registerExtensions: hopliteRouting.registerExtensions,
+          extractSubagentUpdate: hopliteRouting.extractSubagentUpdate,
+        }),
     ...(copilotRouting === undefined
       ? {}
       : {
