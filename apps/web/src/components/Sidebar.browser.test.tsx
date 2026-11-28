@@ -33,6 +33,7 @@ import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../state/en
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import { useUiStateStore } from "../uiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
 import type { Project } from "../types";
@@ -73,6 +74,14 @@ vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
   SidebarChromeFooter: () => null,
 }));
+
+function projectDirectoryScope() {
+  const initial = useUiStateStore.getState().sidebarProjectScopeKeys;
+  useUiStateStore.getState().setSidebarProjectScopeKeys([]);
+  return {
+    [Symbol.dispose]: () => useUiStateStore.getState().setSidebarProjectScopeKeys(initial),
+  };
+}
 
 function project(id: string): Project {
   return {
@@ -119,6 +128,7 @@ describe("sidebar header new thread", () => {
       routeThreadRef: null,
     });
     vi.mocked(openCommandPalette).mockClear();
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
@@ -187,10 +197,14 @@ describe("sidebar project folder new thread", () => {
       routeThreadRef: threadRef,
     });
 
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     await userEvent.click(screen.getByRole("button", { name: "New thread in acme/demo-repo" }));
 
@@ -230,10 +244,14 @@ describe("sidebar numbered jumps", () => {
     });
     initial.setPrompt(draftId, "Unsent prompt");
 
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     const draftRow = screen.getByTestId("sidebar-draft-row");
     await expect.element(draftRow).toBeInTheDocument();
@@ -304,10 +322,14 @@ describe("sidebar render isolation", () => {
     document.body.append(terminal);
     stack.defer(() => terminal.remove());
     stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, false));
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     await expect.element(screen.getByText("Thread 4").first()).toBeInTheDocument();
     const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
@@ -380,7 +402,11 @@ describe("sidebar thread rename", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </SidebarProvider>
       );
+      using _scope = projectDirectoryScope();
       await using screen = await render(tree());
+      await userEvent.click(
+        screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
+      );
       await userEvent.dblClick(screen.getByText("Fix the login redirect").first());
       const input = screen.getByRole("textbox", { name: "Thread title" });
       await expect.element(input).toHaveValue("Fix the login redirect");
@@ -419,11 +445,15 @@ describe("sidebar thread click", () => {
       routeDraftId: null,
       routeThreadRef,
     });
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
       { router: "/local/thread-0" },
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
 
@@ -468,10 +498,14 @@ describe("sidebar thread menu", () => {
       routeDraftId: null,
       routeThreadRef: threadRef,
     });
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     const row = screen.getByText("Thread 0").first();
     await expect.element(row).toBeInTheDocument();
@@ -530,6 +564,7 @@ describe("sidebar thread menu on a phone", () => {
       routeDraftId: null,
       routeThreadRef: threadRef,
     });
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <MobileSheetProbe />
@@ -538,6 +573,9 @@ describe("sidebar thread menu on a phone", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Sheet closed" }));
     await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
+    );
     await userEvent.click(screen.getByText("Branch thread").first(), { button: "right" });
     await vi.waitFor(() => expect(startThread).toHaveBeenCalledTimes(1));
     expect(startThread.mock.lastCall?.[1]).toMatchObject({ branch: "feature/login" });
@@ -559,6 +597,7 @@ describe("sidebar thread menu on a phone", () => {
       routeThreadRef: null,
     });
     vi.mocked(openCommandPalette).mockClear();
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <MobileSheetProbe />
@@ -602,10 +641,14 @@ describe("sidebar selection menu", () => {
       routeDraftId: null,
       routeThreadRef: settledRef,
     });
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
     const selection = useThreadSelectionStore.getState();
@@ -681,6 +724,7 @@ describe("sidebar settled pagination", () => {
         ],
       ]),
     );
+    using _scope = projectDirectoryScope();
     await using screen = await render(
       <SidebarProvider
         {...workspaceAreaProps("sidebar", 0, "Threads")}
@@ -688,6 +732,9 @@ describe("sidebar settled pagination", () => {
       >
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
     const shelf = screen.container.querySelector<HTMLElement>(
       '[data-sidebar-row="shelf:settled"]',
@@ -715,4 +762,47 @@ describe("sidebar settled pagination", () => {
     await act(() => moreButton.click());
     expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
   });
+});
+
+it("opens a project chat view and returns to the project directory", async () => {
+  const projects = [project("Alpha"), project("Beta")];
+  const threads = projects.map((entry) =>
+    makeThreadFixture({
+      environmentId: entry.environmentId,
+      id: ThreadId.make(`${entry.id}-thread`),
+      projectId: entry.id,
+      title: `${entry.title} conversation`,
+    }),
+  );
+  vi.mocked(useProjects).mockReturnValue(projects);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: scopeProjectRef(projects[0]!.environmentId, projects[0]!.id),
+    defaultProjectFallbackReady: true,
+    handleNewThread: vi.fn().mockResolvedValue(null),
+    routeDraftId: null,
+    routeThreadRef: null,
+  });
+  using _scope = projectDirectoryScope();
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+  await expect.element(screen.getByText("Alpha conversation", { exact: true })).toBeInTheDocument();
+  await expect
+    .element(screen.getByText("Beta conversation", { exact: true }))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "All projects", exact: true }));
+  await userEvent.fill(screen.getByRole("searchbox", { name: "Search projects" }), "Beta");
+  await expect.element(screen.getByRole("button", { name: /Alpha/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /Beta/ }));
+  await expect.element(screen.getByText("Beta conversation", { exact: true })).toBeInTheDocument();
+  await expect
+    .element(screen.getByText("Alpha conversation", { exact: true }))
+    .not.toBeInTheDocument();
 });
