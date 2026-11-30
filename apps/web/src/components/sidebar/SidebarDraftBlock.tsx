@@ -165,13 +165,28 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
       >
-        <div className="relative z-10 h-[4.875rem] px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)">
+        <div
+          className={cn(
+            "relative z-10 h-[4.875rem] px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            props.hideProjectLabel && "h-auto",
+          )}
+        >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
+            {props.hideProjectLabel ? (
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
+                {preview}
+              </span>
+            ) : null}
             {!props.hideProjectLabel && props.project ? (
               <ProjectFavicon project={props.project} className="size-4 shrink-0" />
             ) : null}
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate text-xs font-medium text-secondary-label",
+                props.hideProjectLabel && "hidden",
+              )}
+            >
               {props.hideProjectLabel ? null : props.projectDisplayName}
             </span>
             <span
@@ -200,7 +215,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
           </div>
-          <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
+          {props.hideProjectLabel ? null : (
+            <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
+          )}
         </div>
       </div>
     </li>

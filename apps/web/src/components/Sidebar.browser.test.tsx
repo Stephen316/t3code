@@ -14,6 +14,7 @@ import {
   type LocalApi,
   ProjectId,
   ThreadId,
+  RunId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
@@ -38,6 +39,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
+import { SidebarProjectDirectory } from "./sidebar/SidebarProjectDirectory";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
@@ -477,6 +479,38 @@ describe("sidebar thread click", () => {
 });
 
 describe("sidebar project directory", () => {
+  it("clears the completed count after a chat is opened", async () => {
+    const activeProject = project("completed");
+    const thread = threadShell(activeProject.id, 0);
+    thread.latestRun = {
+      runId: RunId.make("completed-run"),
+      requestedAt: "2026-11-30T09:00:00.000Z",
+      startedAt: "2026-11-30T09:00:00.000Z",
+      status: "completed",
+      completedAt: "2026-11-30T10:00:00.000Z",
+    };
+    thread.lastVisitedAt = "2026-11-30T09:00:00.000Z";
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
+    const directory = <SidebarProjectDirectory
+      projects={[{
+        ...activeProject, projectKey: "completed", displayName: "completed",
+        groupedProjectCount: 1, environmentPresence: "local-only",
+        allRemoteMembersAreDesktopLocal: false, allRemoteMembersAreWsl: false,
+        memberProjects: [], memberProjectRefs: [scopeProjectRef(activeProject.environmentId, activeProject.id)],
+        remoteEnvironmentLabels: [], pinned: false, archived: false,
+      }]}
+      onSelect={() => {}} onAddProject={() => {}} onNewThread={() => {}}
+    />;
+    await using screen = await render(directory);
+    await expect.element(screen.getByText("1 complete")).toBeInTheDocument();
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      { ...thread, lastVisitedAt: "2026-11-30T10:01:00.000Z" },
+    ]);
+    await screen.rerender(<div>{directory}</div>);
+    await expect.element(screen.getByText("1 complete")).not.toBeInTheDocument();
+  });
+
   // regression: the directory mounts no thread rows, so the open thread's reveal never
   // completed and widened every scope that hid it back to the directory
   it("opens a project while a thread from another project is open", async () => {
