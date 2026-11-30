@@ -476,6 +476,46 @@ describe("sidebar thread click", () => {
   });
 });
 
+describe("sidebar project directory", () => {
+  // regression: the directory mounts no thread rows, so the open thread's reveal never
+  // completed and widened every scope that hid it back to the directory
+  it("opens a project while a thread from another project is open", async () => {
+    const openProject = project("open");
+    const otherProject = project("other");
+    const threads = [threadShell(openProject.id, 0), threadShell(otherProject.id, 1)];
+    const routeThreadRef: ScopedThreadRef = {
+      environmentId: openProject.environmentId,
+      threadId: threads[0]!.id,
+    };
+    vi.mocked(useProjects).mockReturnValue([openProject, otherProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: openProject.environmentId, projectId: openProject.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef,
+    });
+    using _scope = projectDirectoryScope();
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+      { router: "/local/thread-0" },
+    );
+
+    await userEvent.click(
+      screen.getByRole("list", { name: "Projects" }).getByRole("button", { name: /other/ }),
+    );
+
+    await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toHaveLength(1);
+  });
+});
+
 describe("sidebar thread menu", () => {
   it("tells the menu whether the keyboard opened it", async () => {
     const activeProject = project("active");
