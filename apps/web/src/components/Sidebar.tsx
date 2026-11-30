@@ -3623,6 +3623,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             thread={thread}
                             variant={rowVariant}
+                            hideProjectLabel={projectScopeKeys.length === 1}
                             navigationParent={
                               folderRow ??
                               (section === "working" ||
@@ -3718,6 +3719,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <SidebarDraftBlock
                           key="draft-sessions"
                           draftIds={draftIds}
+                          hideProjectLabel={projectScopeKeys.length === 1}
                           routeDraftComposer={routeDraftComposer}
                           terminalLabels={draftTerminalLabels}
                           jumpLabelByDraftId={draftJumpLabelById}
