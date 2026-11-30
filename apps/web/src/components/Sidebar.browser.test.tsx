@@ -492,16 +492,29 @@ describe("sidebar project directory", () => {
     thread.lastVisitedAt = "2026-11-30T09:00:00.000Z";
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
-    const directory = <SidebarProjectDirectory
-      projects={[{
-        ...activeProject, projectKey: "completed", displayName: "completed",
-        groupedProjectCount: 1, environmentPresence: "local-only",
-        allRemoteMembersAreDesktopLocal: false, allRemoteMembersAreWsl: false,
-        memberProjects: [], memberProjectRefs: [scopeProjectRef(activeProject.environmentId, activeProject.id)],
-        remoteEnvironmentLabels: [], pinned: false, archived: false,
-      }]}
-      onSelect={() => {}} onAddProject={() => {}} onNewThread={() => {}}
-    />;
+    const directory = (
+      <SidebarProjectDirectory
+        projects={[
+          {
+            ...activeProject,
+            projectKey: "completed",
+            displayName: "completed",
+            groupedProjectCount: 1,
+            environmentPresence: "local-only",
+            allRemoteMembersAreDesktopLocal: false,
+            allRemoteMembersAreWsl: false,
+            memberProjects: [],
+            memberProjectRefs: [scopeProjectRef(activeProject.environmentId, activeProject.id)],
+            remoteEnvironmentLabels: [],
+            pinned: false,
+            archived: false,
+          },
+        ]}
+        onSelect={() => {}}
+        onAddProject={() => {}}
+        onNewThread={() => {}}
+      />
+    );
     await using screen = await render(directory);
     await expect.element(screen.getByText("1 complete")).toBeInTheDocument();
     vi.mocked(useQuietThreadShells).mockReturnValue([

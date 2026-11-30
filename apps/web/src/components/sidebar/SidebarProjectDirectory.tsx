@@ -11,6 +11,9 @@ import { useGT } from "gt-react";
 import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 
+import { useUiStateStore } from "../../uiStateStore";
+import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
@@ -31,6 +34,7 @@ export function SidebarProjectDirectory({
   const threads = useQuietThreadShells();
   const hidden = useHiddenThreadKeys();
   const delegated = useDelegatedUnderParent();
+  const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const counts = new Map<string, { live: number; complete: number }>();
   for (const thread of threads) {
     const key = scopedThreadKey(thread);
@@ -40,6 +44,10 @@ export function SidebarProjectDirectory({
     if (threadRuntimeIsActive(thread.runtime)) count.live++;
     else if (
       thread.latestRun?.status === "completed" &&
+      hasUnseenCompletion({
+        ...thread,
+        lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisits[key]),
+      }) &&
       isLatestRunSettled(thread.latestRun, thread.runtime) &&
       !thread.hasPendingApprovals &&
       !thread.hasPendingUserInput
