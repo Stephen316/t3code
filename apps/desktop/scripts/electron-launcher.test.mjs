@@ -47,7 +47,7 @@ describe("electron development launcher", () => {
       script,
       "if [ -f '/repo/apps/desktop/.electron-runtime/dev-environment.sh' ]; then . '/repo/apps/desktop/.electron-runtime/dev-environment.sh'; fi",
     );
-    assert.notInclude(script, "VITE_DEV_SERVER_URL");
+    assert.notMatch(script, /VITE_DEV_SERVER_URL=/);
     assert.include(
       script,
       "exec '/repo/node_modules/electron/Electron' --t3code-dev-root='/repo/apps/desktop' '/repo/apps/desktop/dist-electron/main.cjs' \"$@\"",
@@ -102,6 +102,62 @@ describe("electron development launcher", () => {
     );
     assert.notInclude(script, "node_modules/electron");
   });
+
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- The launcher is a POSIX shell script.
+  it.skipIf(NodeOS.platform() === "win32")(
+    "starts the dev runner instead of Electron when launched without a dev server",
+    () => {
+      const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-launcher-"));
+      try {
+        const runtimeDir = NodePath.join(directory, "apps", "desktop", ".electron-runtime");
+        const binDir = NodePath.join(directory, "bin");
+        NodeFS.mkdirSync(runtimeDir, { recursive: true });
+        NodeFS.mkdirSync(binDir);
+        const electronMarker = NodePath.join(directory, "electron-ran");
+        const electronPath = NodePath.join(binDir, "electron");
+        NodeFS.writeFileSync(electronPath, `#!/bin/sh\ntouch '${electronMarker}'\n`, {
+          mode: 0o755,
+        });
+        NodeFS.writeFileSync(NodePath.join(binDir, "node"), "#!/bin/sh\n", { mode: 0o755 });
+        const environmentFilePath = NodePath.join(runtimeDir, "dev-environment.sh");
+        NodeFS.writeFileSync(
+          environmentFilePath,
+          makeDevelopmentEnvironmentScript({
+            VITE_DEV_SERVER_URL: "http://127.0.0.1:9",
+            PATH: `${binDir}:/usr/bin:/bin`,
+          }),
+        );
+        const launcherPath = NodePath.join(directory, "launcher");
+        NodeFS.writeFileSync(
+          launcherPath,
+          makeDevelopmentLauncherScript({
+            electronBinaryPath: electronPath,
+            mainEntryPath: "main.cjs",
+            desktopRoot: NodePath.join(directory, "apps", "desktop"),
+            environmentFilePath,
+          }),
+          { mode: 0o755 },
+        );
+        const baseEnv = { PATH: "/usr/bin:/bin", HOME: directory };
+
+        const fromDock = NodeChildProcess.spawnSync(launcherPath, { env: baseEnv });
+        assert.equal(fromDock.status, 0);
+        assert.isFalse(NodeFS.existsSync(electronMarker));
+        assert.match(
+          NodeFS.readFileSync(NodePath.join(runtimeDir, "dock-dev-runner.pid"), "utf8"),
+          /^\d+\n$/,
+        );
+
+        const fromRunner = NodeChildProcess.spawnSync(launcherPath, {
+          env: { ...baseEnv, VITE_DEV_SERVER_URL: "http://127.0.0.1:9" },
+        });
+        assert.equal(fromRunner.status, 0);
+        assert.isTrue(NodeFS.existsSync(electronMarker));
+      } finally {
+        NodeFS.rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("restores execute permissions on an unchanged launcher", () => {
     const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-launcher-"));

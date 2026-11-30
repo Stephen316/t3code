@@ -117,6 +117,7 @@ export function makeDevelopmentEnvironmentScript(environment) {
     ["T3CODE_OTLP_HEADERS", environment.T3CODE_OTLP_HEADERS],
     ["T3CODE_OTLP_PROTOCOL", environment.T3CODE_OTLP_PROTOCOL],
     ["T3CODE_DESKTOP_APP_USER_MODEL_ID", APP_BUNDLE_ID],
+    ["T3CODE_DEV_RUNNER_PATH", environment.PATH],
   ].filter((entry) => typeof entry[1] === "string" && entry[1].trim().length > 0);
   return [
     ...envEntries.map(
@@ -132,10 +133,29 @@ export function makeDevelopmentLauncherScript({
   mainEntryPath,
   desktopRoot,
   environmentFilePath,
+  repoRoot: launcherRepoRoot = NodePath.resolve(desktopRoot, "..", ".."),
 }) {
+  const env = shellSingleQuote(environmentFilePath);
+  const runtimeDir = NodePath.dirname(environmentFilePath);
+  const pidFile = shellSingleQuote(NodePath.join(runtimeDir, "dock-dev-runner.pid"));
+  const logFile = shellSingleQuote(NodePath.join(runtimeDir, "dock-dev-runner.log"));
   return [
     "#!/bin/sh",
-    `if [ -f ${shellSingleQuote(environmentFilePath)} ]; then . ${shellSingleQuote(environmentFilePath)}; fi`,
+    // A Dock or Finder launch has no runner serving the renderer, so start one; it relaunches this app.
+    `if [ -z "\${VITE_DEV_SERVER_URL:-}" ] && [ -f ${env} ]; then`,
+    `  dev_url=$(. ${env}; printf %s "\${VITE_DEV_SERVER_URL:-}")`,
+    `  if [ -n "$dev_url" ] && ! /usr/bin/curl -fs -o /dev/null --max-time 2 "$dev_url"; then`,
+    `    if ! kill -0 "$(cat ${pidFile} 2>/dev/null)" 2>/dev/null; then`,
+    `      runner_path=$(. ${env}; printf %s "\${T3CODE_DEV_RUNNER_PATH:-}")`,
+    `      cd ${shellSingleQuote(launcherRepoRoot)} || exit 1`,
+    `      PATH="\${runner_path:-$PATH}" node scripts/dev-runner.ts dev:desktop >${logFile} 2>&1 </dev/null &`,
+    `      echo $! >${pidFile}`,
+    `      /usr/bin/osascript -e 'display notification "Starting the dev server. The window opens when it is ready." with title "T3 Code (Dev)"' >/dev/null 2>&1`,
+    "    fi",
+    "    exit 0",
+    "  fi",
+    "fi",
+    `if [ -f ${env} ]; then . ${env}; fi`,
     `exec ${shellSingleQuote(electronBinaryPath)} --t3code-dev-root=${shellSingleQuote(desktopRoot)} ${shellSingleQuote(mainEntryPath)} "$@"`,
     "",
   ].join("\n");
@@ -161,6 +181,7 @@ export function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryP
     mainEntryPath: NodePath.join(desktopDir, "dist-electron", "main.cjs"),
     desktopRoot: desktopDir,
     environmentFilePath: developmentEnvironmentFilePath,
+    repoRoot,
   });
   if (
     NodeFS.existsSync(targetBinaryPath) &&
