@@ -1,4 +1,6 @@
+import { useThreadDetailsWidth } from "./useThreadDetailsWidth";
 import { useGT } from "gt-react";
+import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import {
   useLayoutEffect,
@@ -15,6 +17,8 @@ import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore
 import { useChatCanvas } from "./ChatCanvasContext";
 import {
   THREAD_DETAILS_CARD_GAP,
+  THREAD_DETAILS_CARD_WIDTH,
+  THREAD_DETAILS_CARD_MAX_WIDTH,
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
@@ -37,6 +41,8 @@ export function ThreadDetailsCard({
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
+  const [, setWidth] = useThreadDetailsWidth();
+  const [drag, setDrag] = useState<{ x: number; width: number } | null>(null);
   const detailsArea = workspaceAreaProps("details", 3, gt("Thread details"));
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
@@ -167,6 +173,64 @@ export function ThreadDetailsCard({
           data-thread-details-panel="inline"
         >
           {card}
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-label={gt("Thread details")}
+            aria-orientation="vertical"
+            aria-valuemin={THREAD_DETAILS_CARD_WIDTH}
+            aria-valuemax={THREAD_DETAILS_CARD_MAX_WIDTH}
+            aria-valuenow={placement.width}
+            className="absolute inset-y-3 -left-1 z-30 w-2 touch-none cursor-col-resize rounded hover:bg-border focus-visible:bg-border focus-visible:outline-none"
+            onDoubleClick={() => setWidth(THREAD_DETAILS_CARD_WIDTH)}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.focus();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setDrag({ x: event.clientX, width: placement.width });
+            }}
+            onPointerMove={(event) => {
+              if (!drag) return;
+              const maximum = Math.min(
+                THREAD_DETAILS_CARD_MAX_WIDTH,
+                (canvas?.container.width ?? 0) -
+                  THREAD_DETAILS_CARD_GAP -
+                  DETAILS_CARD_CLEARANCE -
+                  (canvas?.lane.padding ?? 0) -
+                  (canvas?.lane.minChatWidth ?? 0),
+              );
+              setWidth(
+                Math.max(
+                  THREAD_DETAILS_CARD_WIDTH,
+                  Math.min(maximum, drag.width + drag.x - event.clientX),
+                ),
+              );
+            }}
+            onPointerUp={(event) => {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+              setDrag(null);
+            }}
+            onPointerCancel={() => setDrag(null)}
+            onLostPointerCapture={() => setDrag(null)}
+            onKeyDown={(event) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
+              setWidth(
+                event.key === "Home"
+                  ? THREAD_DETAILS_CARD_WIDTH
+                  : event.key === "End"
+                    ? THREAD_DETAILS_CARD_MAX_WIDTH
+                    : Math.max(
+                        THREAD_DETAILS_CARD_WIDTH,
+                        Math.min(
+                          THREAD_DETAILS_CARD_MAX_WIDTH,
+                          placement.width + (event.key === "ArrowLeft" ? 16 : -16),
+                        ),
+                      ),
+              );
+            }}
+          />
         </aside>
       ) : null}
       {/* Rendered in both modes: base-ui keeps a popup that unmounts mid-open

@@ -404,6 +404,19 @@ describe("workspace card beside chat", () => {
       expect(card.x - chat.left - chat.width).toBeGreaterThanOrEqual(32);
     }
   });
+  it("fits a resized details card while preserving the chat lane", () => {
+    const place = (width: number, preferredWidth: number) =>
+      resolveThreadDetailsCardLayout({
+        container: { width, height: 900 },
+        lane: { padding: 48, minChatWidth: 640 },
+        frame: null,
+        preferredWidth,
+      });
+    expect(place(1440, 420)).toMatchObject({ width: 420, x: 1008 });
+    expect(place(1100, 420)).toMatchObject({ width: 368, x: 720 });
+    expect(place(1440, 900)).toMatchObject({ width: 560 });
+    expect(place(900, 420)).toBeNull();
+  });
   it("stays out of a panel animation that ends or starts too narrow for it", () => {
     const place = (width: number, narrowestWidth: number) =>
       resolveThreadDetailsCardLayout({

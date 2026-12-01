@@ -3,7 +3,8 @@ import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
 // Keep in sync with --thread-details-panel-width.
-const THREAD_DETAILS_CARD_WIDTH = 280;
+export const THREAD_DETAILS_CARD_WIDTH = 280;
+export const THREAD_DETAILS_CARD_MAX_WIDTH = 560;
 
 export function resolveThreadDetailsCardDensity(
   height: number,
@@ -21,6 +22,7 @@ export function resolveThreadDetailsCardLayout({
   frame,
   overlapsDetailsCard = false,
   topInset = 0,
+  preferredWidth = THREAD_DETAILS_CARD_WIDTH,
 }: {
   container: { width: number; height: number };
   // While a panel animates the container, the card fits only if it fits at both ends.
@@ -29,9 +31,19 @@ export function resolveThreadDetailsCardLayout({
   frame: PreviewMiniPlayerFrame | null;
   overlapsDetailsCard?: boolean;
   topInset?: number;
+  preferredWidth?: number | undefined;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
-  const width = THREAD_DETAILS_CARD_WIDTH;
+  const availableWidth =
+    Math.min(narrowestWidth, container.width) -
+    gap -
+    DETAILS_CARD_CLEARANCE -
+    lane.padding -
+    lane.minChatWidth;
+  const width = Math.max(
+    THREAD_DETAILS_CARD_WIDTH,
+    Math.min(preferredWidth, THREAD_DETAILS_CARD_MAX_WIDTH, availableWidth),
+  );
   const x = container.width - width - gap;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
