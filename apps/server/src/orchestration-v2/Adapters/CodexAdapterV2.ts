@@ -1446,6 +1446,7 @@ function failureResetAt(
 }
 
 interface ActiveCodexTurnContext {
+  usedMcpServers?: Set<string>;
   promptPending?: boolean;
   hookStopReason?: string;
   appliedServiceTier?: string;
@@ -2735,8 +2736,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (nativeThreadId == null) return;
             const failures = mcpStartupFailures.get(nativeThreadId);
             if (failures === undefined) return;
-            mcpStartupFailures.delete(nativeThreadId);
             for (const [name, failure] of failures) {
+              if (!context.usedMcpServers?.has(name)) continue;
+              failures.delete(name);
               const nativeItemId = `mcp-startup-failed:${context.providerTurnId}:${name}`;
               const { ordinal, startedAt } = yield* resolveItemPosition(context, nativeItemId);
               yield* emitProviderEvent({
@@ -5965,6 +5967,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             }
 
             if (payload.item.type === "mcpToolCall" || payload.item.type === "dynamicToolCall") {
+              if (payload.item.type === "mcpToolCall") {
+                context.usedMcpServers ??= new Set();
+                context.usedMcpServers.add(payload.item.server);
+                yield* emitMcpStartupFailures(context);
+              }
               if (!codexItemStatus(payload.item.status).completed) {
                 yield* trackRunningDynamicTool(payload.turnId, payload.item);
               }
@@ -6152,6 +6159,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             }
 
             if (payload.item.type === "mcpToolCall" || payload.item.type === "dynamicToolCall") {
+              if (payload.item.type === "mcpToolCall") {
+                context.usedMcpServers ??= new Set();
+                context.usedMcpServers.add(payload.item.server);
+                yield* emitMcpStartupFailures(context);
+              }
               yield* clearRunningDynamicTool(payload.turnId, payload.item.id);
               const appResourceUri = codexMcpAppResourceUri(payload.item);
               if (appResourceUri !== undefined && payload.item.type === "mcpToolCall") {

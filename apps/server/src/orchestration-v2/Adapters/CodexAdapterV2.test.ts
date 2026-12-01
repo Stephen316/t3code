@@ -4394,9 +4394,16 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  it.effect.each(["before", "during"] as const)(
-    "surfaces a user MCP server that fails to start %s the turn, with a sign-in when it needs one",
-    (timing) =>
+  it.effect.each([
+    ["before", null],
+    ["during", null],
+    ["before", "example_mcp"],
+    ["during", "example_mcp"],
+    ["before", "login_mcp"],
+    ["during", "login_mcp"],
+  ] as const)(
+    "only surfaces MCP startup failures %s the turn when calling %s",
+    ([timing, server]) =>
       Effect.gen(function* () {
         const nativeThreadId = "mcp-startup-failed-thread";
         const nativeTurnId = "mcp-startup-failed-turn";
@@ -4462,6 +4469,29 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             ...(timing === "before"
               ? [...preamble.slice(0, turnStart), ...startup, ...preamble.slice(turnStart)]
               : [...preamble, ...startup]),
+            ...(server === null
+              ? []
+              : [
+                  {
+                    type: "emit_inbound" as const,
+                    label: "required-mcp-call",
+                    frame: {
+                      method: "item/started",
+                      params: {
+                        threadId: nativeThreadId,
+                        turnId: nativeTurnId,
+                        item: {
+                          type: "mcpToolCall",
+                          id: "required-mcp-call",
+                          server,
+                          tool: "lookup",
+                          status: "inProgress",
+                          arguments: {},
+                        },
+                      },
+                    },
+                  },
+                ]),
             {
               type: "emit_inbound",
               label: "complete",
@@ -4491,10 +4521,12 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             ? [[event.turnItem.title, event.turnItem.mcpSignIn?.server ?? null]]
             : [],
         );
-        assert.deepEqual(notices, [
-          ["MCP server example_mcp failed to start", null],
-          ["MCP server login_mcp failed to start", "login_mcp"],
-        ]);
+        assert.deepEqual(
+          notices,
+          server === null
+            ? []
+            : [[`MCP server ${server} failed to start`, server === "login_mcp" ? server : null]],
+        );
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
