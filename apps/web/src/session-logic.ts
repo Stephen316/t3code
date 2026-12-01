@@ -580,6 +580,20 @@ export interface TimelineEntriesProjection {
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
+  const mcpCallsByTurn = new Map<string, Set<string>>();
+  const turnKey = (item: OrchestrationV2TurnItem) =>
+    JSON.stringify([item.threadId, item.runId, item.providerTurnId]);
+  for (const { item } of input.visibleTurnItems) {
+    if (item.type !== "dynamic_tool" || !item.toolName) continue;
+    const server = item.toolName.startsWith("mcp__")
+      ? item.toolName.split("__")[1]
+      : item.toolName.split(".")[0];
+    if (!server) continue;
+    const key = turnKey(item);
+    const servers = mcpCallsByTurn.get(key) ?? new Set<string>();
+    servers.add(server);
+    mcpCallsByTurn.set(key, servers);
+  }
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
@@ -615,6 +629,10 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   );
   for (const row of input.visibleTurnItems) {
     const { item } = row;
+    if (item.type === "system_notice") {
+      const startupServer = /^MCP server (.+) failed to start$/.exec(item.title ?? "")?.[1];
+      if (startupServer && !mcpCallsByTurn.get(turnKey(item))?.has(startupServer)) continue;
+    }
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
     if (

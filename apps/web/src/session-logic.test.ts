@@ -125,6 +125,60 @@ describe("V2 session presentation", () => {
     expect(deriveCanInterruptRunningThread(true, null)).toBe(false);
   });
 
+  it("hides recorded MCP startup notices unless that turn uses the affected server", () => {
+    const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
+    const common = {
+      id: TurnItemId.make("startup"),
+      threadId: ThreadId.make("thread"),
+      runId: RunId.make("run"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed" as const,
+      title: "MCP server unusual-whales failed to start",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+    };
+    const notice: OrchestrationV2TurnItem = {
+      ...common,
+      type: "system_notice",
+      message: "MCP client for `unusual-whales` failed to start: missing API key",
+    };
+    const call: OrchestrationV2TurnItem = {
+      ...common,
+      id: TurnItemId.make("call"),
+      ordinal: 2,
+      type: "dynamic_tool",
+      toolName: "unusual-whales.lookup",
+      input: {},
+    };
+    const entries = (items: OrchestrationV2TurnItem[]) =>
+      deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: items.map((item) => ({
+          position: item.ordinal,
+          visibility: "local",
+          sourceThreadId: item.threadId,
+          sourceItemId: item.id,
+          item,
+        })),
+        optimisticMessages: [],
+      });
+    expect(entries([notice])).toHaveLength(0);
+    expect(entries([notice, call]).some((entry) => entry.id === notice.id)).toBe(true);
+    expect(
+      entries([notice, { ...call, runId: RunId.make("other-run") }]).some(
+        (entry) => entry.id === notice.id,
+      ),
+    ).toBe(false);
+    expect(
+      entries([{ ...notice, title: "Connection warning", message: "Connection interrupted" }]),
+    ).toHaveLength(1);
+  });
+
   it("labels provider retry progress, delay, recovery, and exhaustion", () => {
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const retryItem = {
