@@ -124,6 +124,14 @@ export class WorkspaceFileSystem extends Context.Service<
       WorkspaceFileSystemError | WorkspacePaths.WorkspacePathOutsideRootError
     >;
     /** Writes inside a known workspace only. */
+    readonly createSubfolder: (
+      input: Pick<ProjectWriteFileInput, "cwd" | "relativePath">,
+    ) => Effect.Effect<
+      ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
     readonly writeFile: (
       input: ProjectWriteFileInput,
     ) => Effect.Effect<
@@ -513,7 +521,7 @@ export const make = Effect.gen(function* () {
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
   const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
-    input: ProjectWriteFileInput,
+    input: Pick<ProjectWriteFileInput, "cwd" | "relativePath">,
   ) {
     const target = yield* workspacePaths.resolveRelativePathWithinRoot({
       workspaceRoot: input.cwd,
@@ -651,7 +659,35 @@ export const make = Effect.gen(function* () {
     return { relativePath: target.relativePath };
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
+  const createSubfolder: WorkspaceFileSystem["Service"]["createSubfolder"] = Effect.fn(
+    "WorkspaceFileSystem.createSubfolder",
+  )(function* (input) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    const target = yield* resolveWriteTarget(input);
+    yield* Effect.tryPromise({
+      try: async () => {
+        if (
+          !/^[^./\\:\x00-\x1f][^/\\:\x00-\x1f]{0,127}$/.test(input.relativePath) ||
+          isGitMetadataName(input.relativePath)
+        )
+          throw new Error("Expected one folder name.");
+        const root = await NodeFSP.realpath(path.resolve(input.cwd));
+        // Exclusive mkdir rejects existing files, folders and symlinks.
+        await NodeFSP.mkdir(path.join(root, input.relativePath), { mode: 0o700 });
+      },
+      catch: (cause) =>
+        new WorkspaceFileSystemOperationError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
+          resolvedPath: target.realTargetPath,
+          operationPath: target.realTargetPath,
+          operation: "make-directory",
+          cause,
+        }),
+    });
+    return { relativePath: input.relativePath };
+  });
+  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile, createSubfolder });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);

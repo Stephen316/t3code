@@ -106,6 +106,22 @@ const makeWslHost = Effect.gen(function* () {
 });
 
 it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (it) => {
+  it.effect("creates an exclusive subfolder under a known workspace", () =>
+    Effect.gen(function* () {
+      const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* makeTempDir;
+      const input = { cwd, relativePath: "Chemistry" };
+      yield* service.createSubfolder(input);
+      expect((yield* fs.stat(path.join(cwd, "Chemistry"))).type).toBe("Directory");
+      for (const relativePath of ["Chemistry", "../escape", "one/two", ".git"]) {
+        expect((yield* service.createSubfolder({ cwd, relativePath }).pipe(Effect.exit))._tag).toBe(
+          "Failure",
+        );
+      }
+    }),
+  );
   describe("getMetadata", () => {
     it.effect(
       "reports actual kinds for extensionless files, dotfiles, and dotted directories",

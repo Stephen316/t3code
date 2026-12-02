@@ -31,7 +31,9 @@ export function SidebarSubprojectControls({
   onClose,
   groups,
   onChange,
+  createFolder,
 }: {
+  createFolder?: (name: string) => Promise<NonNullable<SidebarSubproject["folder"]>>;
   editing?: SidebarSubproject;
   onClose?: () => void;
   groups: readonly SidebarSubproject[];
@@ -45,6 +47,8 @@ export function SidebarSubprojectControls({
   }
   const editingId = editing?.id ?? null;
   const [name, setName] = useState(editing?.name ?? "");
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState("");
   const duplicate = groups.some(
     (group) =>
       group.id !== editingId && group.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase(),
@@ -57,6 +61,7 @@ export function SidebarSubprojectControls({
             <DialogTrigger
               render={<Button variant="ghost" size="sm" />}
               onClick={() => {
+                setFailure("");
                 setName("");
               }}
             >
@@ -68,13 +73,27 @@ export function SidebarSubprojectControls({
         <DialogPopup>
           <form
             className="flex min-h-0 flex-col"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              if (!name.trim() || duplicate) return;
+              if (!name.trim() || duplicate || saving) return;
+              setSaving(true);
+              setFailure("");
+              let folder: SidebarSubproject["folder"];
+              try {
+                if (editingId === null && createFolder) folder = await createFolder(name.trim());
+              } catch (error) {
+                setFailure(error instanceof Error ? error.message : gt("Could not create folder"));
+                return;
+              } finally {
+                setSaving(false);
+              }
               const id = editingId ?? crypto.randomUUID();
               onChange((current) =>
                 editingId === null
-                  ? [...current, { id, name: name.trim(), threadKeys: [] }]
+                  ? [
+                      ...current,
+                      { id, name: name.trim(), threadKeys: [], ...(folder ? { folder } : {}) },
+                    ]
                   : current.map((group) =>
                       group.id === id ? { ...group, name: name.trim() } : group,
                     ),
@@ -98,6 +117,7 @@ export function SidebarSubprojectControls({
                 onChange={(event) => setName(event.currentTarget.value)}
                 aria-invalid={duplicate}
               />
+              {failure ? <p role="alert">{failure}</p> : null}
               {duplicate ? (
                 <p role="alert" className="mt-2 text-sm text-destructive">
                   {gt("A subproject with this name already exists.")}
@@ -108,7 +128,7 @@ export function SidebarSubprojectControls({
               <Button variant="ghost" onClick={() => changeOpen(false)}>
                 {gt("Cancel")}
               </Button>
-              <Button type="submit" disabled={!name.trim() || duplicate}>
+              <Button type="submit" disabled={!name.trim() || duplicate || saving}>
                 {gt("Save")}
               </Button>
             </DialogFooter>

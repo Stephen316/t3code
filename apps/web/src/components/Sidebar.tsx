@@ -1171,6 +1171,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
+  const createSubfolder = useAtomCommand(projectEnvironment.createSubfolder, {
+    reportFailure: false,
+  });
   const subprojects = useSidebarSubprojects();
   const subprojectOwnerByThread = new Map([
     ...Object.entries(subprojects.threadOwners),
@@ -3666,6 +3669,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               <SidebarSubprojectControls
                 key={subprojectScope}
                 groups={selectedSubprojects}
+                createFolder={async (name) => {
+                  const project = scopedProjectGroups[0]!;
+                  const result = await createSubfolder({
+                    environmentId: project.environmentId,
+                    input: { cwd: project.workspaceRoot, relativePath: name },
+                  });
+                  if (result._tag === "Failure")
+                    throw new Error(
+                      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+                        gt("Could not create folder"),
+                    );
+                  return {
+                    environmentId: project.environmentId,
+                    parentRoot: project.workspaceRoot,
+                    name: result.value.relativePath,
+                  };
+                }}
                 onChange={(change) => subprojects.update(subprojectScope, change)}
               />
             ) : null}

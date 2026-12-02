@@ -10,6 +10,9 @@ export const SidebarSubproject = Schema.Struct({
   name: Schema.String,
   threadKeys: Schema.Array(Schema.String),
   workspaceProjects: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  folder: Schema.optionalKey(
+    Schema.Struct({ environmentId: Schema.String, parentRoot: Schema.String, name: Schema.String }),
+  ),
   sourceProjectKey: Schema.optionalKey(Schema.String),
 });
 export type SidebarSubproject = typeof SidebarSubproject.Type;
