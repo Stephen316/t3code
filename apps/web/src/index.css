@@ -2,6 +2,14 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 
+@font-face {
+  font-family: "T3 Latin Modern Math";
+  src: url("/fonts/latin-modern-math/latinmodern-math.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
 /* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
@@ -2371,6 +2379,7 @@ code {
 }
 
 .chat-markdown [data-markdown-math] > svg {
+  font-family: "T3 Latin Modern Math", "STIX Two Math", "Cambria Math", math, serif;
   font-size: 1.21em;
 }
 
