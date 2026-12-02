@@ -37,7 +37,7 @@ export function SidebarProjectDirectory({
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const counts = new Map<string, { live: number; complete: number }>();
   for (const thread of threads) {
-    const key = scopedThreadKey(thread);
+    const key = scopedThreadKey({ environmentId: thread.environmentId, threadId: thread.id });
     if (thread.deletedAt !== null || hidden.has(key) || delegated.has(key)) continue;
     const projectKey = `${thread.environmentId}:${thread.projectId}`;
     const count = counts.get(projectKey) ?? { live: 0, complete: 0 };

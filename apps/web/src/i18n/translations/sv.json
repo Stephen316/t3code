@@ -13172,5 +13172,15 @@
   "79a21371b8db96da": "Arbetet väntar på en ledig processor eller på disken, så agenterna går långsamt.",
   "7403c723c0ec360d": "Inga projekt hittades",
   "7fe6ac101c7980f3": "{count} live",
-  "99b7694f849b33f5": "{count} complete"
+  "99b7694f849b33f5": "{count} complete",
+  "01dee64f8f733d95": "Remove {name} subproject; keep chats",
+  "0563ed97a99ca056": "Move to end",
+  "175257f0e58a0e31": "Chats",
+  "3ddea080cab9b4c1": "Rename subproject",
+  "415d526cab974a7a": "Manage subprojects",
+  "8a90134d65ef61ea": "New subproject",
+  "92e8c0acb22bcd5f": "Group related chats within this project. Saved on this device.",
+  "af124e96a2884099": "A subproject with this name already exists.",
+  "daaaf759db565b2b": "Subproject name",
+  "e5a640c5268c7ed1": "Drag a chat here."
 }
