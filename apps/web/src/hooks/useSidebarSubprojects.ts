@@ -1,3 +1,7 @@
+import {
+  findProjectByPath,
+  resolveProjectPathForDispatch,
+} from "@t3tools/client-runtime/state/projects";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "./useLocalStorage";
 
@@ -5,11 +9,40 @@ export const SidebarSubproject = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   threadKeys: Schema.Array(Schema.String),
+  workspaceProjects: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   sourceProjectKey: Schema.optionalKey(Schema.String),
 });
 export type SidebarSubproject = typeof SidebarSubproject.Type;
 const ThreadOwners = Schema.Record(Schema.String, Schema.String);
 const Subprojects = Schema.Record(Schema.String, Schema.Array(SidebarSubproject));
+
+export function subprojectWorkspacePath(parent: string, name: string): string {
+  const folder = name.trim();
+  if (!folder || folder === "." || folder === ".." || /[\\/:\x00-\x1f]/.test(folder)) {
+    throw new Error("Subproject name must be a single folder name.");
+  }
+  return resolveProjectPathForDispatch(`./${folder}`, parent);
+}
+
+export function findSubprojectWorkspace<
+  T extends {
+    id: string;
+    environmentId: string;
+    workspaceRoot: string;
+  },
+>(
+  projects: readonly T[],
+  parent: { environmentId: string; workspaceRoot: string },
+  subproject: SidebarSubproject,
+): T | undefined {
+  const candidates = projects.filter((project) => project.environmentId === parent.environmentId);
+  return (
+    candidates.find(
+      (project) => project.id === subproject.workspaceProjects?.[parent.environmentId],
+    ) ??
+    findProjectByPath(candidates, subprojectWorkspacePath(parent.workspaceRoot, subproject.name))
+  );
+}
 
 export function moveThreadToSubproject(
   groups: readonly SidebarSubproject[],

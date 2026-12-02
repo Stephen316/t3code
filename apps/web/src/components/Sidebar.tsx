@@ -1,5 +1,12 @@
+import { newProjectId } from "../lib/utils";
+import { useAtomCommand } from "../state/use-atom-command";
 import { SidebarSubprojectControls, SidebarSubprojectChats } from "./sidebar/SidebarSubprojects";
-import { useSidebarSubprojects, moveThreadToSubproject } from "../hooks/useSidebarSubprojects";
+import {
+  useSidebarSubprojects,
+  moveThreadToSubproject,
+  subprojectWorkspacePath,
+  findSubprojectWorkspace,
+} from "../hooks/useSidebarSubprojects";
 import { SidebarProjectDirectory } from "./sidebar/SidebarProjectDirectory";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -156,6 +163,8 @@ import {
 } from "../state/environments";
 import {
   readThreadShell,
+  readProjects,
+  waitForProject,
   useAllEnvironmentProjectSnapshotsReady,
   useDelegatedUnderParent,
   useProjects,
@@ -164,7 +173,7 @@ import {
 } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { environmentProjects } from "../state/projects";
+import { environmentProjects, projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
@@ -991,6 +1000,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     archiveThread,
     deleteThread,
   } = useThreadActions();
+  const createSubprojectWorkspace = useAtomCommand(projectEnvironment.create);
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -1268,8 +1278,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ),
     ),
   );
-  const subprojectSourceGroups = projectGroups.filter((project) =>
-    subprojectSourceKeys.has(project.projectKey),
+  const subprojectSourceGroups = projectGroups.filter(
+    (project) =>
+      subprojectSourceKeys.has(project.projectKey) ||
+      selectedSubprojects.some((group) =>
+        project.memberProjectRefs.some(
+          (ref) => group.workspaceProjects?.[ref.environmentId] === ref.projectId,
+        ),
+      ),
   );
   const scopedProjectRefs = [...scopedProjectGroups, ...subprojectSourceGroups].flatMap(
     (project) => project.memberProjectRefs,
@@ -1354,14 +1370,69 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
       const target = entry?.targetProject ?? group;
       void (async () => {
-        const result = await settlePromise(() =>
-          handleNewThread(scopeProjectRef(target.environmentId, target.id)),
-        );
-        if (result._tag === "Success" && result.value && subprojectId) {
-          const key = scopedThreadKey(scopeThreadRef(target.environmentId, result.value.threadId));
-          subprojects.update(group.projectKey, (groups) =>
-            moveThreadToSubproject(groups, key, subprojectId),
+        const result = await settlePromise(async () => {
+          let projectRef = scopeProjectRef(target.environmentId, target.id);
+          if (subprojectId) {
+            const subproject = subprojects.byProject[group.projectKey]?.find(
+              (candidate) => candidate.id === subprojectId,
+            );
+            if (!subproject) return null;
+            let workspace = findSubprojectWorkspace(readProjects(), target, subproject);
+            if (!workspace) {
+              const workspaceRoot = subprojectWorkspacePath(target.workspaceRoot, subproject.name);
+              const projectId = newProjectId();
+              const created = await createSubprojectWorkspace({
+                environmentId: target.environmentId,
+                input: {
+                  projectId,
+                  title: subproject.name,
+                  workspaceRoot,
+                  createWorkspaceRootIfMissing: true,
+                  defaultModelSelection: null,
+                },
+              });
+              if (created._tag === "Failure") return null;
+              workspace = await waitForProject(scopeProjectRef(target.environmentId, projectId));
+            }
+            projectRef = scopeProjectRef(workspace.environmentId, workspace.id);
+            subprojects.update(group.projectKey, (groups) =>
+              groups.map((candidate) =>
+                candidate.id === subprojectId
+                  ? {
+                      ...candidate,
+                      workspaceProjects: {
+                        ...candidate.workspaceProjects,
+                        [projectRef.environmentId]: projectRef.projectId,
+                      },
+                    }
+                  : candidate,
+              ),
+            );
+          }
+          const opened = await handleNewThread(
+            projectRef,
+            subprojectId
+              ? {
+                  envMode: "local",
+                  branch: null,
+                  worktreePath: null,
+                }
+              : undefined,
           );
+          if (opened && subprojectId) {
+            const key = scopedThreadKey(scopeThreadRef(projectRef.environmentId, opened.threadId));
+            subprojects.update(group.projectKey, (groups) =>
+              moveThreadToSubproject(groups, key, subprojectId),
+            );
+          }
+          return opened;
+        });
+        if (result._tag === "Failure") {
+          toastManager.add({
+            type: "error",
+            title: gt("An error occurred."),
+            description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
+          });
         }
       })();
     },

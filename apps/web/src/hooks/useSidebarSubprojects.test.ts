@@ -1,6 +1,12 @@
 import { expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { moveThreadToSubproject, moveSubproject, SidebarSubproject } from "./useSidebarSubprojects";
+import {
+  moveThreadToSubproject,
+  moveSubproject,
+  SidebarSubproject,
+  subprojectWorkspacePath,
+  findSubprojectWorkspace,
+} from "./useSidebarSubprojects";
 
 it("moves a chat between groups without duplicating it or changing other chats", () => {
   const groups = [
@@ -50,4 +56,35 @@ it("reorders subprojects and moves their contents intact between projects", () =
   });
   expect(moveSubproject(moved, "college", "chem", "personal")).toBe(moved);
   expect(state.college).toHaveLength(2);
+});
+
+it("resolves subproject folders within their parent workspace on Unix and Windows", () => {
+  expect(subprojectWorkspacePath("/college", "Chemistry")).toBe("/college/Chemistry");
+  expect(subprojectWorkspacePath("C:\\College", "Chemistry")).toBe("C:\\College\\Chemistry");
+  for (const name of ["", ".", "..", "../outside", "a/b", "a\\b", "/tmp", "C:outside"]) {
+    expect(() => subprojectWorkspacePath("/college", name)).toThrow();
+  }
+});
+
+it("selects the subfolder workspace rather than the parent, and retains it across renames", () => {
+  const parent = { id: "parent", environmentId: "host", workspaceRoot: "/College" };
+  const child = { id: "child", environmentId: "host", workspaceRoot: "/College/Chemistry" };
+  const remote = { ...child, environmentId: "remote" };
+  const group = { id: "chem", name: "Chemistry", threadKeys: [] };
+  expect(findSubprojectWorkspace([parent, remote, child], parent, group)).toBe(child);
+  expect(findSubprojectWorkspace([parent, remote], parent, group)).toBeUndefined();
+  expect(
+    findSubprojectWorkspace([parent, child], parent, {
+      ...group,
+      name: "Renamed",
+      workspaceProjects: { host: child.id },
+    }),
+  ).toBe(child);
+  expect(
+    findSubprojectWorkspace([parent, child], parent, {
+      ...group,
+      name: "Physics",
+      workspaceProjects: { remote: child.id },
+    }),
+  ).toBeUndefined();
 });
