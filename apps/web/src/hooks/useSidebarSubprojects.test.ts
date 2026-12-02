@@ -33,6 +33,13 @@ it("ignores a stale destination and scopes equal chat IDs by environment", () =>
 it("validates persisted group data", () => {
   const decode = Schema.decodeUnknownSync(Schema.Array(SidebarSubproject));
   expect(decode([{ id: "course", name: "Course", threadKeys: [] }])).toHaveLength(1);
+  const mapped = {
+    id: "course",
+    name: "Course",
+    threadKeys: [],
+    workspaceProjects: { host: "child" },
+  };
+  expect(decode([mapped])).toEqual([mapped]);
   expect(() => decode([{ id: "course", name: "Course", threadKeys: [42] }])).toThrow();
 });
 
