@@ -336,7 +336,7 @@ describe("wordsHast", () => {
     const preview = { fallback: "Thinking", maxLength: 24 };
     const options = { math: true, extensions: { preview } };
     expect(wordsHtml("# Plan\n\n- **one** <b>x</b>\n- `two` $a$", options)).toMatch(
-      /^Plan one x two <span[^>]* data-markdown-math="inline"[^>]*><svg [^>]*aria-label="a"/,
+      /^Plan one x two <span[^>]* data-markdown-math="inline"[^>]*><span [^>]*aria-label="a"/,
     );
     expect(wordsHtml("x".repeat(30), options)).toBe("x".repeat(24));
     expect(wordsHtml("<!-- only -->", options)).toBe("Thinking");
@@ -378,7 +378,7 @@ describe("wordsHast", () => {
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 
-  it("renders math as SVG, and keeps money as text", () => {
+  it("typesets math with KaTeX, and keeps money as text", () => {
     const html = toHtml(
       wordsHast("Costs $34.58 and $15.00, and $x^2 \\text{ for } n$ is math.\n\n$$\na\n$$", {
         ...ASSISTANT,
@@ -386,15 +386,26 @@ describe("wordsHast", () => {
       }),
     );
     expect(html).toContain("Costs $34.58 and $15.00, and ");
-    expect(html.match(/<svg /g)).toHaveLength(2);
+    expect(html.match(/class="katex"/g)).toHaveLength(2);
     expect(html).toContain('aria-label="x^2 \\text{ for } n"');
-    expect(html).toContain('style="white-space:pre"> for </text>');
+    expect(html).toContain('class="mord text"');
+  });
+
+  it("typesets full-height matrix brackets and preserves the TeX when copying", () => {
+    const tex = String.raw`\begin{bmatrix}2 & -1 & 1 \\ 1 & 2 & -1 \\ 3 & 1 & 2\end{bmatrix}\begin{pmatrix}x\\y\\z\end{pmatrix}`;
+    const html = wordsHtml(`$$${tex}$$`, { math: true });
+    expect(html).toContain('class="katex-display"');
+    expect(html).toContain('class="mtable"');
+    expect(html).toContain("delimsizing");
+    expect(html).toContain('data-markdown-copy="');
+    expect(html).toContain('role="img"');
+    expect(html).not.toContain("<text ");
   });
 
   it("keeps control bytes, blank lines, unclosed blocks, shell vars, and table dollars intact in math", () => {
     const options = { ...ASSISTANT, math: true };
     expect(toHtml(wordsHast("Pasted: $a\u001bb + c$", options))).toContain("<svg ");
-    expect(toHtml(wordsHast("$$\na = 1 \\\\\n\nb = 2\n$$", options))).toContain("<svg ");
+    expect(toHtml(wordsHast("$$\na = 1 \\\\\n\nb = 2\n$$", options))).toContain('class="katex');
     expect(toHtml(wordsHast("$$\n\\frac{a}{b}", options))).toBe(
       '<p dir="ltr">$$\n\\frac{a}{b}</p>',
     );
@@ -534,7 +545,7 @@ describe("wordsHast", () => {
     );
     expect(html).not.toContain("99999");
     expect(html).toContain("kept");
-    expect(html.match(/<svg /g)).toHaveLength(1);
+    expect(html.match(/class="katex"/g)).toHaveLength(1);
   });
 
   it("keeps only math's own SVG elements and attributes", () => {

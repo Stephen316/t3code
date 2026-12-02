@@ -1,4 +1,5 @@
 import type { Element, ElementContent, Root, Text } from "hast";
+import katex from "katex";
 import {
   init as initWords,
   renderToHtml as wordsRenderToHtml,
@@ -900,6 +901,28 @@ const MATH_SCROLL = [
 function mathWrapper(svg: Element): Element {
   const tex = String(svg.properties.ariaLabel ?? "").trim();
   const display = /display:\s*block/.test(String(svg.properties.style ?? ""));
+  // Use one engine for glyph metrics, delimiter sizing, and layout. Swapping the
+  // font on Words' SVG leaves its original metrics in place and can misalign math.
+  let children: ElementContent[] = [svg];
+  try {
+    const html = katex.renderToString(tex, {
+      displayMode: display,
+      output: "html",
+      throwOnError: true,
+      trust: false,
+      strict: "ignore",
+      maxExpand: 1000,
+      maxSize: 20,
+    });
+    children = tokenize(html, (offset) => offset).root.children as ElementContent[];
+    const formula = children[0];
+    if (formula?.type === "element") {
+      formula.properties.role = "img";
+      formula.properties.ariaLabel = tex;
+    }
+  } catch {
+    // Keep formulas understood only by Words readable.
+  }
   return {
     type: "element",
     tagName: "span",
@@ -914,7 +937,7 @@ function mathWrapper(svg: Element): Element {
           dataMarkdownMath: "inline",
           dataMarkdownCopy: `\\(${tex}\\)`,
         },
-    children: [svg],
+    children,
   };
 }
 
