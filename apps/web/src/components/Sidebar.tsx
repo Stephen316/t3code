@@ -3970,6 +3970,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarSubprojectChats
                                 key="subprojects"
                                 groups={selectedSubprojects}
+                                onChange={(change) => {
+                                  if (subprojectScope !== null)
+                                    subprojects.update(subprojectScope, change);
+                                }}
                                 projectKey={subprojectScope ?? ""}
                                 projects={scopeGroups.map((project) => ({
                                   key: project.projectKey,

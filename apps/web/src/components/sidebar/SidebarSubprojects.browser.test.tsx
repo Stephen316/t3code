@@ -1,3 +1,4 @@
+import { readLocalApi } from "../../localApi";
 import { SidebarProvider } from "../ui/sidebar";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { DndContext, useSensor, useSensors, pointerWithin, type DragEndEvent } from "@dnd-kit/core";
@@ -9,6 +10,8 @@ import { act, render } from "../../../test/render";
 import { useSidebarSubprojects, type SidebarSubproject } from "../../hooks/useSidebarSubprojects";
 import { SidebarSubprojectChats, SidebarSubprojectControls } from "./SidebarSubprojects";
 
+vi.mock("../../localApi", () => ({ readLocalApi: vi.fn() }));
+
 function Harness() {
   const [groups, setGroups] = useState<readonly SidebarSubproject[]>([
     { id: "chem", name: "Chemistry", threadKeys: ["chat"] },
@@ -18,6 +21,7 @@ function Harness() {
       <SidebarSubprojectControls groups={groups} onChange={(change) => setGroups(change)} />
       <ul>
         <SidebarSubprojectChats
+          onChange={setGroups}
           groups={groups}
           rows={[{ key: "chat", node: <li key="chat">Find Chemistry Files</li> }]}
         />
@@ -29,9 +33,20 @@ function Harness() {
 it("groups chats under a heading and preserves chats when removing the subproject", async () => {
   await using screen = await render(<Harness />);
   await expect.element(screen.getByRole("heading", { name: "Chemistry" })).toBeVisible();
-  await screen.getByText("Manage subprojects").click();
-  await screen.getByRole("button", { name: "Remove Chemistry subproject; keep chats" }).click();
-  await expect.element(screen.getByRole("heading", { name: "Chemistry" })).not.toBeInTheDocument();
+  const show = vi.fn().mockResolvedValueOnce("edit").mockResolvedValueOnce("delete");
+  vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as NonNullable<
+    ReturnType<typeof readLocalApi>
+  >);
+  await expect.element(screen.getByText("Manage subprojects")).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Chemistry", exact: true }).click({ button: "right" });
+  expect(show.mock.calls[0]?.[0]).toEqual([
+    { id: "edit", label: "Edit" },
+    { id: "delete", label: "Delete", destructive: true },
+  ]);
+  await screen.getByRole("textbox", { name: "Subproject name" }).fill("Lab");
+  await screen.getByRole("button", { name: "Save", exact: true }).click();
+  await screen.getByRole("button", { name: "Lab", exact: true }).click({ button: "right" });
+  await expect.element(screen.getByRole("heading", { name: "Lab" })).not.toBeInTheDocument();
   await expect.element(screen.getByText("Find Chemistry Files")).toBeVisible();
 });
 

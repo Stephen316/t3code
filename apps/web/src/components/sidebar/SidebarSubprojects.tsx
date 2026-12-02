@@ -1,7 +1,10 @@
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { readLocalApi } from "../../localApi";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { Fragment, useState, type ReactNode } from "react";
 import { useGT } from "gt-react";
-import { FolderPlusIcon, PencilIcon, TrashIcon, SquarePenIcon } from "lucide-react";
+import { FolderPlusIcon, SquarePenIcon } from "lucide-react";
 import type { SidebarSubproject } from "../../hooks/useSidebarSubprojects";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
@@ -19,36 +22,49 @@ import {
   DialogFooter,
 } from "../ui/dialog";
 
+type ChangeSubprojects = (
+  change: (groups: readonly SidebarSubproject[]) => readonly SidebarSubproject[],
+) => void;
+
 export function SidebarSubprojectControls({
+  editing,
+  onClose,
   groups,
   onChange,
 }: {
+  editing?: SidebarSubproject;
+  onClose?: () => void;
   groups: readonly SidebarSubproject[];
-  onChange: (
-    change: (groups: readonly SidebarSubproject[]) => readonly SidebarSubproject[],
-  ) => void;
+  onChange: ChangeSubprojects;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [open, setOpen] = useState(Boolean(editing));
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) onClose?.();
+  }
+  const editingId = editing?.id ?? null;
+  const [name, setName] = useState(editing?.name ?? "");
   const duplicate = groups.some(
     (group) =>
       group.id !== editingId && group.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase(),
   );
   return (
-    <div className="px-2 py-1">
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger
-          render={<Button variant="ghost" size="sm" />}
-          onClick={() => {
-            setEditingId(null);
-            setName("");
-          }}
-        >
-          <FolderPlusIcon />
-          {gt("New subproject")}
-        </DialogTrigger>
+    <>
+      <Dialog open={open} onOpenChange={changeOpen}>
+        {editing ? null : (
+          <div className="px-2 py-1">
+            <DialogTrigger
+              render={<Button variant="ghost" size="sm" />}
+              onClick={() => {
+                setName("");
+              }}
+            >
+              <FolderPlusIcon />
+              {gt("New subproject")}
+            </DialogTrigger>
+          </div>
+        )}
         <DialogPopup>
           <form
             className="flex min-h-0 flex-col"
@@ -63,7 +79,7 @@ export function SidebarSubprojectControls({
                       group.id === id ? { ...group, name: name.trim() } : group,
                     ),
               );
-              setOpen(false);
+              changeOpen(false);
             }}
           >
             <DialogHeader>
@@ -89,7 +105,7 @@ export function SidebarSubprojectControls({
               ) : null}
             </DialogPanel>
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setOpen(false)}>
+              <Button variant="ghost" onClick={() => changeOpen(false)}>
                 {gt("Cancel")}
               </Button>
               <Button type="submit" disabled={!name.trim() || duplicate}>
@@ -99,45 +115,7 @@ export function SidebarSubprojectControls({
           </form>
         </DialogPopup>
       </Dialog>
-      {groups.length > 0 ? (
-        <details>
-          <summary className="cursor-pointer py-2 text-xs text-sidebar-muted-foreground">
-            {gt("Manage subprojects")}
-          </summary>
-          <div className="flex flex-col gap-1">
-            {groups.map((group) => (
-              <div key={group.id} className="flex items-center gap-1">
-                <span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground">
-                  {group.name}
-                </span>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={gt("Rename {name}", { name: group.name })}
-                  onClick={() => {
-                    setEditingId(group.id);
-                    setName(group.name);
-                    setOpen(true);
-                  }}
-                >
-                  <PencilIcon />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={gt("Remove {name} subproject; keep chats", { name: group.name })}
-                  onClick={() =>
-                    onChange((current) => current.filter((candidate) => candidate.id !== group.id))
-                  }
-                >
-                  <TrashIcon />
-                </Button>
-              </div>
-            ))}
-          </div>
-        </details>
-      ) : null}
-    </div>
+    </>
   );
 }
 
@@ -146,7 +124,9 @@ function SubprojectHeading({
   name,
   projectKey,
   onNewThread,
+  onAction,
 }: {
+  onAction: (id: string, action: "edit" | "delete") => void;
   onNewThread?: ((id: string) => void) | undefined;
   id: string;
   name: string;
@@ -171,6 +151,35 @@ function SubprojectHeading({
   return (
     <li
       ref={setDropNodeRef}
+      onKeyDown={id === "ungrouped" ? undefined : openContextMenuFromKeyboard}
+      onContextMenu={
+        id === "ungrouped"
+          ? undefined
+          : async (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const api = readLocalApi();
+              if (!api) return;
+              const position = { x: event.clientX, y: event.clientY };
+              const source = contextMenuSourceOf(event);
+              const result = await settlePromise(() =>
+                api.contextMenu.show(
+                  [
+                    { id: "edit", label: gt("Edit") },
+                    { id: "delete", label: gt("Delete"), destructive: true },
+                  ],
+                  position,
+                  source,
+                ),
+              );
+              if (
+                result._tag === "Success" &&
+                (result.value === "edit" || result.value === "delete")
+              ) {
+                onAction(id, result.value);
+              }
+            }
+      }
       className={cn(
         "mt-3 flex list-none items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-sidebar-muted-foreground",
         isOver && "bg-sidebar-row-hover ring-1 ring-ring",
@@ -229,6 +238,7 @@ function SubprojectProjectTarget({ projectKey, name }: { projectKey: string; nam
 
 export function SidebarSubprojectChats({
   groups,
+  onChange,
   rows,
   projectKey = "",
   projects = [],
@@ -237,12 +247,15 @@ export function SidebarSubprojectChats({
 }: {
   onNewThread?: ((id: string) => void) | undefined;
   groups: readonly SidebarSubproject[];
+  onChange?: ChangeSubprojects;
   rows: readonly { key: string; node: ReactNode }[];
   projectKey?: string;
   projects?: readonly { key: string; name: string }[];
   dragging?: boolean;
 }) {
   const gt = useGT();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = groups.find((group) => group.id === editingId);
   const assigned = new Set(groups.flatMap((group) => group.threadKeys));
   const sections = [
     { id: "ungrouped", name: gt("Chats"), rows: rows.filter((row) => !assigned.has(row.key)) },
@@ -253,6 +266,14 @@ export function SidebarSubprojectChats({
   ];
   return (
     <>
+      {editing && onChange ? (
+        <SidebarSubprojectControls
+          editing={editing}
+          groups={groups}
+          onChange={onChange}
+          onClose={() => setEditingId(null)}
+        />
+      ) : null}
       {sections.map((section) => (
         <Fragment key={section.id}>
           <SubprojectHeading
@@ -260,6 +281,10 @@ export function SidebarSubprojectChats({
             name={section.name}
             projectKey={projectKey}
             onNewThread={onNewThread}
+            onAction={(id, action) => {
+              if (action === "edit") setEditingId(id);
+              else onChange?.((current) => current.filter((group) => group.id !== id));
+            }}
           />
           {section.rows.length > 0 ? (
             section.rows.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)
