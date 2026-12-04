@@ -222,6 +222,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
         Effect.provideService(HostProcess.LinuxLibc, "libc" in host ? host.libc : "gnu"),
       );
       expect(descriptor.capabilities.voiceTranscription).toBe(host.supported);
+      if (host.platform === "win32") expect(descriptor.platform.machine).toBe("desktop");
     }),
   );
   it.effect.each([

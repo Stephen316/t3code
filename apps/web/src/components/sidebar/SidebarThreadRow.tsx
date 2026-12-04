@@ -51,6 +51,7 @@ import {
   PinIcon,
   PinOffIcon,
   ShieldQuestionIcon,
+  SmartphoneIcon,
   SquarePenIcon,
   TerminalIcon,
   Undo2Icon,
@@ -1322,14 +1323,22 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
   const metaLine = metaLineEmpty ? null : (
     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-secondary-label text-xs">
       {props.environmentLabel !== null ? (
-        <>
-          <EnvironmentMachineIcon
-            aria-hidden
-            kind={props.environmentMachine}
-            className="size-3.5 shrink-0 text-icon-muted"
-          />
-          <span className="min-w-0 flex-1 truncate">{props.environmentLabel}</span>
-        </>
+        <SharedTooltipTrigger
+          label={props.environmentLabel}
+          render={
+            <span role="img" aria-label={props.environmentLabel} className="inline-flex shrink-0" />
+          }
+        >
+          {thread.creationSource === "mobile" ? (
+            <SmartphoneIcon aria-hidden className="size-3.5 text-icon-muted" />
+          ) : (
+            <EnvironmentMachineIcon
+              aria-hidden
+              kind={props.environmentMachine}
+              className="size-3.5 text-icon-muted"
+            />
+          )}
+        </SharedTooltipTrigger>
       ) : (
         <span className="flex-1" />
       )}

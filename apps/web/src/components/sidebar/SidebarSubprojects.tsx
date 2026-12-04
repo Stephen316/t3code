@@ -201,7 +201,7 @@ function SubprojectHeading({
             }
       }
       className={cn(
-        "mt-3 flex list-none items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-sidebar-muted-foreground",
+        "mt-5 flex list-none items-center gap-1 border-b border-sidebar-border px-2.5 py-2 text-sm font-semibold text-sidebar-foreground",
         isOver && "bg-sidebar-row-hover ring-1 ring-ring",
       )}
     >

@@ -164,6 +164,8 @@ export const detectServerEnvironmentMachineKind = Effect.fn("detectServerEnviron
         return yield* detectDarwinMachineKind();
       case "linux":
         return yield* detectLinuxMachineKind();
+      case "win32":
+        return "desktop";
       default:
         return null;
     }

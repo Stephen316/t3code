@@ -182,6 +182,7 @@ function threadRunStatusIsActive(status: ThreadRuntimeSummary["status"]): boolea
 }
 
 export interface EnvironmentThreadShell {
+  readonly creationSource?: OrchestrationV2ThreadShell["creationSource"];
   readonly environmentId: EnvironmentId;
   readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
   readonly id: ThreadId;
@@ -332,6 +333,7 @@ export function presentThreadShell(
   const runtime = shellRuntime(thread);
   return {
     environmentId,
+    creationSource: thread.creationSource,
     id: thread.id,
     projectId: thread.projectId,
     title:

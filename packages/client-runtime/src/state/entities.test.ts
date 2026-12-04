@@ -38,7 +38,8 @@ describe("V2 client presentation", () => {
         blocking: false,
       },
     };
-    const active = presentThreadShell(environmentId, running);
+    const active = presentThreadShell(environmentId, { ...running, creationSource: "mobile" });
+    expect(active.creationSource).toBe("mobile");
     expect(active.hasPendingUserInput).toBe(true);
     expect(isThreadWorking(active)).toBe(false);
     expect(canSnooze(active, { now: "2026-06-20T00:05:00.000Z" })).toBe(true);
