@@ -1,3 +1,4 @@
+import { filterTopLevelProjects, useSidebarSubprojects } from "../../hooks/useSidebarSubprojects";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -31,6 +32,7 @@ export function SidebarProjectDirectory({
   onNewThread: (event: MouseEvent) => void;
 }) {
   const gt = useGT();
+  const { byProject } = useSidebarSubprojects();
   const threads = useQuietThreadShells();
   const hidden = useHiddenThreadKeys();
   const delegated = useDelegatedUnderParent();
@@ -56,7 +58,7 @@ export function SidebarProjectDirectory({
     counts.set(projectKey, count);
   }
   const [query, setQuery] = useState("");
-  const visible = projects.filter((project) =>
+  const visible = filterTopLevelProjects(projects, byProject).filter((project) =>
     project.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   return (

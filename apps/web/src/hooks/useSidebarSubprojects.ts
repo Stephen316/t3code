@@ -47,6 +47,25 @@ export function findSubprojectWorkspace<
   );
 }
 
+export function filterTopLevelProjects<
+  T extends { memberProjectRefs: readonly { environmentId: string; projectId: string }[] },
+>(projects: readonly T[], byProject: Readonly<Record<string, readonly SidebarSubproject[]>>): T[] {
+  const nestedProjects = new Set(
+    Object.values(byProject).flatMap((groups) =>
+      groups.flatMap((group) =>
+        Object.entries(group.workspaceProjects ?? {}).map(
+          ([environmentId, projectId]) => `${environmentId}:${projectId}`,
+        ),
+      ),
+    ),
+  );
+  return projects.filter((project) =>
+    project.memberProjectRefs.some(
+      (ref) => !nestedProjects.has(`${ref.environmentId}:${ref.projectId}`),
+    ),
+  );
+}
+
 export function moveThreadToSubproject(
   groups: readonly SidebarSubproject[],
   threadKey: string,
