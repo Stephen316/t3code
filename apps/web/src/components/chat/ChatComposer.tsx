@@ -395,6 +395,7 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  onStartOfflineDevice?: () => void;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -2088,12 +2089,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submissionBlocked,
   );
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
-  const primaryActionSendDisabledReason =
-    (activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
-    (speechInput.preparing ? gt("Preparing voice input") : null);
+  const canStartOfflineDevice =
+    environmentUnavailable !== null && props.onStartOfflineDevice !== undefined;
+  const primaryActionSendDisabledReason = canStartOfflineDevice
+    ? null
+    : ((activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
+      (speechInput.preparing ? gt("Preparing voice input") : null));
   const primaryActionEnvironmentUnavailable =
-    environmentUnavailable !== null ||
-    (!activePendingProgress && (noProviderAvailable || projectSelectionRequired));
+    !canStartOfflineDevice &&
+    (environmentUnavailable !== null ||
+      (!activePendingProgress && (noProviderAvailable || projectSelectionRequired)));
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,
@@ -2361,6 +2366,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submissionIntent?: ComposerSubmissionIntent,
     options?: { readonly afterDictation?: boolean },
   ) => {
+    if (environmentUnavailable !== null && props.onStartOfflineDevice && hasMessageToSend) {
+      event?.preventDefault();
+      props.onStartOfflineDevice();
+      return false;
+    }
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
       const queuedOwnerKey = attachmentTargetKey;
@@ -4226,7 +4236,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}
                     compact={isComposerPrimaryActionsCompact}
-                    canOperateThread={canOperateThread}
+                    canOperateThread={canOperateThread || canStartOfflineDevice}
                     pendingAction={pendingPrimaryAction}
                     isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
                     canInterrupt={canInterrupt}

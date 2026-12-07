@@ -1539,6 +1539,19 @@ export function createServerEnvironmentAtoms<R, E>(
 
   return {
     configValueAtom,
+    getDeviceWakeTargets: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:device-wake-targets",
+      tag: WS_METHODS.serverGetDeviceWakeTargets,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    wakeDevice: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:wake-device",
+      tag: WS_METHODS.serverWakeDevice,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.environmentId}`,
+      },
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

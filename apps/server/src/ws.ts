@@ -204,6 +204,7 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as DeviceWake from "./environment/DeviceWake.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -2482,6 +2483,14 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
+        [WS_METHODS.serverGetDeviceWakeTargets]: () =>
+          Effect.flatMap(DeviceWake.DeviceWake, (service) => service.targets).pipe(
+            Effect.provide(DeviceWake.layer),
+          ),
+        [WS_METHODS.serverWakeDevice]: (input) =>
+          Effect.flatMap(DeviceWake.DeviceWake, (service) =>
+            service.wake(input.environmentId),
+          ).pipe(Effect.provide(DeviceWake.layer)),
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,
