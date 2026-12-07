@@ -1,3 +1,4 @@
+import { getSpotifyArtwork } from "./methods/spotify.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
 
@@ -118,6 +119,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(getHostEnvironmentId);
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 
+  yield* ipc.handle(getSpotifyArtwork);
   yield* ipc.handle(startFileDrag);
   yield* ipc.handle(restartAudioService);
   yield* ipc.handle(getClientSettings);

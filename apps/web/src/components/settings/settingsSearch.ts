@@ -351,6 +351,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "spotify-album-background",
+    title: msg("Spotify album background"),
+    to: "/settings/appearance",
+    searchTerms: [msg("Spotify music album cover background artwork")],
+    desktopOnly: true,
+    macOnly: true,
+  },
+  {
     id: "theme",
     title: msg("Themes"),
     to: "/settings/appearance",

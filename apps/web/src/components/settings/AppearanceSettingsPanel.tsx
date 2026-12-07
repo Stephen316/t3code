@@ -1,3 +1,4 @@
+import { useClientSettings, updateClientSettings } from "../../hooks/useSettings";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages } from "gt-react";
@@ -108,6 +109,11 @@ export function AppearanceSettingsPanel() {
   const m = useMessages();
   const customThemes = useCustomThemes();
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
+  const spotifyAlbumBackground = useClientSettings((settings) => settings.spotifyAlbumBackground);
+  const supportsSpotifyBackground =
+    typeof window !== "undefined" &&
+    window.desktopBridge?.getClientPlatform() === "darwin" &&
+    window.desktopBridge.getSpotifyArtwork !== undefined;
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const environmentStageLabel = useEnvironmentStageLabel();
@@ -173,6 +179,26 @@ export function AppearanceSettingsPanel() {
           />
         </div>
       </SettingsSection>
+
+      {supportsSpotifyBackground && (
+        <SettingsSection title={gt("Spotify")}>
+          <SettingsRow
+            {...searchableSetting("spotify-album-background")}
+            description={gt(
+              "Use the album cover playing in Spotify on this Mac as your chat background. macOS may ask you to allow access to Spotify. Pausing restores your theme.",
+            )}
+            control={
+              <Switch
+                checked={spotifyAlbumBackground}
+                aria-label={gt("Spotify album background")}
+                onCheckedChange={(checked) => {
+                  void updateClientSettings({ spotifyAlbumBackground: checked });
+                }}
+              />
+            }
+          />
+        </SettingsSection>
+      )}
 
       <SettingsSection id="appearance-interface" title={gt("Interface")}>
         <SettingsRow

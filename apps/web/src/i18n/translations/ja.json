@@ -13111,5 +13111,9 @@
   "92e8c0acb22bcd5f": "Group related chats within this project. Saved on this device.",
   "af124e96a2884099": "A subproject with this name already exists.",
   "daaaf759db565b2b": "Subproject name",
-  "e5a640c5268c7ed1": "Drag a chat here."
+  "e5a640c5268c7ed1": "Drag a chat here.",
+  "a721c91cec45318e": "Spotify",
+  "db69c2028b1e65d6": "Use the album cover playing in Spotify on this Mac as your chat background. macOS may ask you to allow access to Spotify. Pausing restores your theme.",
+  "16df413d020958e9": "Spotify album background",
+  "bb1c99ff44fe1fed": "Spotify music album cover background artwork"
 }

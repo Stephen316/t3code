@@ -2738,3 +2738,16 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Spotify is local to this desktop client; the published theme image stays intact. */
+:root[data-spotify-background] [data-workspace-area="conversation"] {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--background) 86%, transparent),
+      color-mix(in srgb, var(--background) 86%, transparent)
+    ),
+    var(--spotify-background-image) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
