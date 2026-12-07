@@ -25,7 +25,9 @@ export function startSpotifyBackground(): () => void {
     }, 5000);
   };
   const sync = () => {
-    const next = getClientSettings().spotifyAlbumBackground && !document.hidden;
+    const settings = getClientSettings();
+    root.style.setProperty("--spotify-background-blur", `${settings.spotifyBackgroundBlur}px`);
+    const next = settings.spotifyAlbumBackground && !document.hidden;
     if (next === enabled) return;
     enabled = next;
     generation++;
@@ -40,6 +42,7 @@ export function startSpotifyBackground(): () => void {
     stopped = true;
     generation++;
     clearTimeout(timer);
+    root.style.removeProperty("--spotify-background-blur");
     unsubscribe();
     document.removeEventListener("visibilitychange", sync);
     clear();

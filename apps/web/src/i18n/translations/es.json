@@ -13174,5 +13174,9 @@
   "a721c91cec45318e": "Spotify",
   "db69c2028b1e65d6": "Use the album cover playing in Spotify on this Mac as your chat background. macOS may ask you to allow access to Spotify. Pausing restores your theme.",
   "16df413d020958e9": "Spotify album background",
-  "bb1c99ff44fe1fed": "Spotify music album cover background artwork"
+  "bb1c99ff44fe1fed": "Spotify music album cover background artwork",
+  "f22bc26eb806cf92": "Soften the album artwork while keeping chat text sharp. Set to zero for no blur.",
+  "8e206a43118493af": "Reset Spotify blur to default",
+  "12854b89568b8fb2": "Spotify background blur",
+  "c986dbed95252f12": "album artwork soften sharp blur"
 }

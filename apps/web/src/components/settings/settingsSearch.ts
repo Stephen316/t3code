@@ -351,6 +351,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "setting-spotify-background-blur",
+    title: msg("Spotify background blur"),
+    to: "/settings/appearance",
+    searchTerms: [msg("album artwork soften sharp blur")],
+    desktopOnly: true,
+    macOnly: true,
+  },
+  {
     id: "spotify-album-background",
     title: msg("Spotify album background"),
     to: "/settings/appearance",
