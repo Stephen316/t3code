@@ -80,6 +80,8 @@ vp run dist:desktop:win
 
 Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, and `--keep-stage`.
 
+For a local fork alongside the official install, set `T3CODE_DESKTOP_PROFILE=custom` when building **both bundles and the artifact** (do not reuse bundles built without it). The name must start with a lowercase letter and contain only lowercase letters, digits, or hyphens (40 characters maximum). Named builds use `~/.t3/profiles/<name>/userdata`, a separate Electron profile `t3code-<name>`, and a distinct bundle identifier. Automatic updates are disabled so upstream releases cannot replace the fork. The production `t3code://app/` authentication origin is retained; choose a different installation filename and keep the official app closed during sign-in.
+
 ### Linux AppImage prerequisites
 
 Build on Linux (the browser-secret helper links against `libsecret`). Install Rust stable (`rustup`), C/C++ build tools, `libsecret` dev headers, `pkg-config`, ImageMagick, and Electron runtime libs (`gtk3`, `nss`, `alsa`, `gbm`):
