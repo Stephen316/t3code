@@ -20,11 +20,11 @@ export function ChatGridToggle() {
       label={
         enabled
           ? shortcut
-            ? gt("2x2 chat grid: click for a single chat ({shortcut})", { shortcut })
-            : gt("2x2 chat grid: click for a single chat")
+            ? gt`2x2 chat grid: click for a single chat (${{ shortcut: shortcut }})`
+            : gt`2x2 chat grid: click for a single chat`
           : shortcut
-            ? gt("Single chat: click for a 2x2 grid ({shortcut})", { shortcut })
-            : gt("Single chat: click for a 2x2 grid")
+            ? gt`Single chat: click for a 2x2 grid (${{ shortcut: shortcut }})`
+            : gt`Single chat: click for a 2x2 grid`
       }
       side="bottom"
     >
@@ -32,7 +32,7 @@ export function ChatGridToggle() {
         className="shrink-0 [-webkit-app-region:no-drag]"
         pressed={enabled}
         onPressedChange={toggle}
-        aria-label={enabled ? gt("Switch to a single chat") : gt("Switch to a 2x2 chat grid")}
+        aria-label={enabled ? gt`Switch to a single chat` : gt`Switch to a 2x2 chat grid`}
         variant="ghost"
         size="sm"
       >

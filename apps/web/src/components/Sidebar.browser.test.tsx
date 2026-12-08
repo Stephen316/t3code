@@ -482,14 +482,14 @@ describe("sidebar project directory", () => {
   it("clears the completed count after a chat is opened", async () => {
     const activeProject = project("completed");
     const thread = threadShell(activeProject.id, 0);
-    thread.latestRun = {
+    Object.assign(thread, { latestRun: {
       runId: RunId.make("completed-run"),
       requestedAt: "2026-11-30T09:00:00.000Z",
       startedAt: "2026-11-30T09:00:00.000Z",
       status: "completed",
       completedAt: "2026-11-30T10:00:00.000Z",
-    };
-    thread.lastVisitedAt = "2026-11-30T09:00:00.000Z";
+    } });
+    Object.assign(thread, { lastVisitedAt: "2026-11-30T09:00:00.000Z" });
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
     const directory = (

@@ -1,3 +1,4 @@
+import { randomUUID } from "../../lib/utils";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { readLocalApi } from "../../localApi";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
@@ -66,7 +67,7 @@ export function SidebarSubprojectControls({
               }}
             >
               <FolderPlusIcon />
-              {gt("New subproject")}
+              {gt`New subproject`}
             </DialogTrigger>
           </div>
         )}
@@ -82,12 +83,12 @@ export function SidebarSubprojectControls({
               try {
                 if (editingId === null && createFolder) folder = await createFolder(name.trim());
               } catch (error) {
-                setFailure(error instanceof Error ? error.message : gt("Could not create folder"));
+                setFailure(error instanceof Error ? error.message : gt`Could not create folder`);
                 return;
               } finally {
                 setSaving(false);
               }
-              const id = editingId ?? crypto.randomUUID();
+              const id = editingId ?? randomUUID();
               onChange((current) =>
                 editingId === null
                   ? [
@@ -103,16 +104,16 @@ export function SidebarSubprojectControls({
           >
             <DialogHeader>
               <DialogTitle>
-                {editingId === null ? gt("New subproject") : gt("Rename subproject")}
+                {editingId === null ? gt`New subproject` : gt`Rename subproject`}
               </DialogTitle>
               <DialogDescription>
-                {gt("Group related chats within this project. Saved on this device.")}
+                {gt`Group related chats within this project. Saved on this device.`}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
               <Input
                 autoFocus
-                aria-label={gt("Subproject name")}
+                aria-label={gt`Subproject name`}
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
                 aria-invalid={duplicate}
@@ -120,16 +121,16 @@ export function SidebarSubprojectControls({
               {failure ? <p role="alert">{failure}</p> : null}
               {duplicate ? (
                 <p role="alert" className="mt-2 text-sm text-destructive">
-                  {gt("A subproject with this name already exists.")}
+                  {gt`A subproject with this name already exists.`}
                 </p>
               ) : null}
             </DialogPanel>
             <DialogFooter>
               <Button variant="ghost" onClick={() => changeOpen(false)}>
-                {gt("Cancel")}
+                {gt`Cancel`}
               </Button>
               <Button type="submit" disabled={!name.trim() || duplicate || saving}>
-                {gt("Save")}
+                {gt`Save`}
               </Button>
             </DialogFooter>
           </form>
@@ -185,8 +186,8 @@ function SubprojectHeading({
               const result = await settlePromise(() =>
                 api.contextMenu.show(
                   [
-                    { id: "edit", label: gt("Edit") },
-                    { id: "delete", label: gt("Delete"), destructive: true },
+                    { id: "edit", label: gt`Edit` },
+                    { id: "delete", label: gt`Delete`, destructive: true },
                   ],
                   position,
                   source,
@@ -228,7 +229,7 @@ function SubprojectHeading({
       </h3>
       {id !== "ungrouped" && onNewThread ? (
         <SidebarHeaderIconButton
-          label={gt("New thread in {project}", { project: name })}
+          label={gt`New thread in ${{ project: name }}`}
           onClick={() => onNewThread(id)}
         >
           <SquarePenIcon />
@@ -278,7 +279,7 @@ export function SidebarSubprojectChats({
   const editing = groups.find((group) => group.id === editingId);
   const assigned = new Set(groups.flatMap((group) => group.threadKeys));
   const sections = [
-    { id: "ungrouped", name: gt("Chats"), rows: rows.filter((row) => !assigned.has(row.key)) },
+    { id: "ungrouped", name: gt`Chats`, rows: rows.filter((row) => !assigned.has(row.key)) },
     ...groups.map((group) => ({
       ...group,
       rows: rows.filter((row) => group.threadKeys.includes(row.key)),
@@ -310,14 +311,14 @@ export function SidebarSubprojectChats({
             section.rows.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)
           ) : (
             <li className="list-none px-2.5 py-2 text-xs text-sidebar-muted-foreground">
-              {gt("Drag a chat here.")}
+              {gt`Drag a chat here.`}
             </li>
           )}
         </Fragment>
       ))}
       {dragging ? (
         <>
-          <SubprojectProjectTarget projectKey={projectKey} name={gt("Move to end")} />
+          <SubprojectProjectTarget projectKey={projectKey} name={gt`Move to end`} />
           {projects
             .filter((project) => project.key !== projectKey)
             .map((project) => (
