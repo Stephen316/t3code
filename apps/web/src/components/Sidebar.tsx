@@ -1,9 +1,17 @@
 import { DEFAULT_SIDEBAR_ROW_LAYOUT } from "./sidebar/sidebarRowLayout";
-import { filterVisibleThreadListThreads, resolveThreadListSection as resolveSidebarThreadSection, searchThreadList as searchSidebarThreads } from "@t3tools/client-runtime/state/thread-list";
-import { sortInboxThreadsByReturn, sortWorkingThreadsBySend } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  filterVisibleThreadListThreads,
+  resolveThreadListSection as resolveSidebarThreadSection,
+  searchThreadList as searchSidebarThreads,
+} from "@t3tools/client-runtime/state/thread-list";
+import {
+  sortInboxThreadsByReturn,
+  sortWorkingThreadsBySend,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import { sortActiveThreadsByOrderKey as sortThreadsForSidebar } from "@t3tools/client-runtime/state/thread-sort";
 import { groupProjectIdsByEnvironment } from "@t3tools/client-runtime/state/thread-search";
-const firstValidTimestampMs = (...values: (string | null | undefined)[]) => values.map(value => value ? Date.parse(value) : NaN).find(Number.isFinite) ?? 0;
+const firstValidTimestampMs = (...values: (string | null | undefined)[]) =>
+  values.map((value) => (value ? Date.parse(value) : NaN)).find(Number.isFinite) ?? 0;
 import { newProjectId } from "../lib/utils";
 import { useAtomCommand } from "../state/use-atom-command";
 import { SidebarSubprojectControls, SidebarSubprojectChats } from "./sidebar/SidebarSubprojects";
@@ -680,7 +688,10 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     sortActiveBySend,
   } = input;
   const preciseNow = new Date().toISOString();
-  const visible = filterVisibleThreadListThreads(threads, { scopedProjectKeys, delegatedUnderParent });
+  const visible = filterVisibleThreadListThreads(threads, {
+    scopedProjectKeys,
+    delegatedUnderParent,
+  });
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
@@ -697,7 +708,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
-  const activeReorderableThreadKeys = draggableThreadKeys;
   for (const thread of visible) {
     const configLoaded = serverConfigs.has(thread.environmentId);
     const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -751,7 +761,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             getId: (thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
           }),
     draggableThreadKeys,
-    activeReorderableThreadKeys,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
         ? sortedActive
@@ -1491,7 +1500,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingShelfEnabled,
     pinnedThreads,
     draggableThreadKeys,
-    activeReorderableThreadKeys,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -2142,7 +2150,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
-  const attemptPinStable = useStableCallback(attemptPin);
   const attemptUnpin = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await confirmAndUnpinThread(threadRef);
@@ -2348,7 +2355,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             reorderableKeys: draggableThreadKeys,
             activeOrder: activeKeys,
             activeKeysById,
-
           }).kind !== "none"
         );
       },
@@ -2426,7 +2432,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       reorderableKeys: draggableThreadKeys,
       activeOrder: activeKeys,
       activeKeysById,
-
     });
     if (plan.kind === "none") return;
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
@@ -3417,9 +3422,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <SidebarHeaderIconButton
                           label={
                             scopedProjectGroups.length > 0
-                              ? gt`Projects: ${{ projects: scopedProjectGroups
+                              ? gt`Projects: ${{
+                                  projects: scopedProjectGroups
                                     .map((project) => project.displayName)
-                                    .join(", ") }}`
+                                    .join(", "),
+                                }}`
                               : gt`Projects`
                           }
                         />

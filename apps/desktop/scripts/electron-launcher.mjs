@@ -106,7 +106,7 @@ function shellSingleQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-function makeDevelopmentEnvironmentScript(environment) {
+export function makeDevelopmentEnvironmentScript(environment) {
   const envEntries = [
     ["VITE_DEV_SERVER_URL", environment.VITE_DEV_SERVER_URL],
     ["T3CODE_PORT", environment.T3CODE_PORT],
@@ -128,7 +128,7 @@ function makeDevelopmentEnvironmentScript(environment) {
   ].join("\n");
 }
 
-function makeDevelopmentLauncherScript({
+export function makeDevelopmentLauncherScript({
   electronBinaryPath,
   mainEntryPath,
   desktopRoot,
@@ -175,7 +175,7 @@ function writeDevelopmentEnvironmentScript() {
   );
 }
 
-function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
+export function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
   const script = makeDevelopmentLauncherScript({
     electronBinaryPath,
     mainEntryPath: NodePath.join(desktopDir, "dist-electron", "main.cjs"),
@@ -352,7 +352,7 @@ function readJson(path) {
   }
 }
 
-function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) {
+export function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) {
   const executableDir = NodePath.posix.join(appBundlePath, "Contents", "MacOS");
   const launcherExecutableName = `${displayName} Launcher`;
   return {
@@ -470,7 +470,7 @@ export function resolveElectronLaunchCommand(args = []) {
   };
 }
 
-function resolveElectronBinaryPath({
+export function resolveElectronBinaryPath({
   ensureRuntime = ensureElectronRuntime,
   createRequire = NodeModule.createRequire,
   moduleUrl = import.meta.url,

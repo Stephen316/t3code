@@ -208,7 +208,7 @@ describe("sidebar project folder new thread", () => {
     await userEvent.click(
       screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
-    await userEvent.click(screen.getByRole("button", { name: "New thread in acme/demo-repo" }));
+    await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }));
 
     expect(startThread).toHaveBeenCalledExactlyOnceWith(dev1ProjectRef);
   });
@@ -482,13 +482,15 @@ describe("sidebar project directory", () => {
   it("clears the completed count after a chat is opened", async () => {
     const activeProject = project("completed");
     const thread = threadShell(activeProject.id, 0);
-    Object.assign(thread, { latestRun: {
-      runId: RunId.make("completed-run"),
-      requestedAt: "2026-11-30T09:00:00.000Z",
-      startedAt: "2026-11-30T09:00:00.000Z",
-      status: "completed",
-      completedAt: "2026-11-30T10:00:00.000Z",
-    } });
+    Object.assign(thread, {
+      latestRun: {
+        runId: RunId.make("completed-run"),
+        requestedAt: "2026-11-30T09:00:00.000Z",
+        startedAt: "2026-11-30T09:00:00.000Z",
+        status: "completed",
+        completedAt: "2026-11-30T10:00:00.000Z",
+      },
+    });
     Object.assign(thread, { lastVisitedAt: "2026-11-30T09:00:00.000Z" });
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([thread]);

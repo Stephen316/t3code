@@ -45,7 +45,11 @@ export function resolveThreadDetailsCardLayout({
     lane.minChatWidth;
   const width = Math.max(
     measuredWidth,
-    Math.min(preferredWidth, Math.max(THREAD_DETAILS_CARD_MAX_WIDTH, measuredWidth * 2), availableWidth),
+    Math.min(
+      preferredWidth,
+      Math.max(THREAD_DETAILS_CARD_MAX_WIDTH, measuredWidth * 2),
+      availableWidth,
+    ),
   );
   const x = container.width - width - gap;
   // The transition ends are sampled once, so a resize mid-animation can leave them

@@ -74,12 +74,7 @@ export function SidebarProjectDirectory({
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={gt`Add project`}
-          onClick={onAddProject}
-        >
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Add project`} onClick={onAddProject}>
           <FolderPlusIcon />
         </Button>
         <Button variant="ghost" size="icon-sm" aria-label={gt`New thread`} onClick={onNewThread}>
@@ -115,9 +110,7 @@ export function SidebarProjectDirectory({
                   {totals.live > 0 || totals.complete > 0 ? (
                     <span className="mt-1 flex gap-3 text-xs">
                       {totals.live > 0 ? (
-                        <span className="text-info">
-                          {gt`${{ count: totals.live }} live`}
-                        </span>
+                        <span className="text-info">{gt`${{ count: totals.live }} live`}</span>
                       ) : null}
                       {totals.complete > 0 ? (
                         <span className="text-success">
@@ -134,9 +127,7 @@ export function SidebarProjectDirectory({
         })}
       </ul>
       {visible.length === 0 ? (
-        <p className="px-2.5 py-3 text-sm text-sidebar-muted-foreground">
-          {gt`No projects found`}
-        </p>
+        <p className="px-2.5 py-3 text-sm text-sidebar-muted-foreground">{gt`No projects found`}</p>
       ) : null}
     </div>
   );
