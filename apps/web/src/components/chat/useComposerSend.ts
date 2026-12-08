@@ -246,6 +246,7 @@ interface ComposerSendInput {
   readonly isRevertingCheckpoint: boolean;
   readonly threadDetailLoading: boolean;
   readonly activeEnvironmentUnavailable: boolean;
+  readonly wakeEnvironment: () => Promise<boolean>;
   readonly isSendBusy: boolean;
   readonly sendQueuesBehindSetup: boolean;
   readonly isDraftHeroState: boolean;
@@ -345,6 +346,7 @@ export function useComposerSend(input: ComposerSendInput) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
+    wakeEnvironment,
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
@@ -1861,8 +1863,16 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
+  const onSendWithRoutingLatest = useStableCallback(onSendWithRouting);
+  const onSendWithWake = async (...args: Parameters<typeof onSend>) => {
+    args[0]?.preventDefault();
+    if (!activeEnvironmentUnavailable) return onSendWithRouting(...args);
+    if (sendInFlightRef.current) return;
+    const { result: ready, draftReady, sameRoute } = await waitBeforeSend(wakeEnvironment());
+    if (ready && draftReady && sameRoute) return onSendWithRoutingLatest(...args);
+  };
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
   // only time a detached send runs, so the draft keeps the environment it was dictated for.
   const captureDetachedSend = useStableCallback(() => onSend);
-  return { onSend: onSendWithRouting, captureDetachedSend };
+  return { onSend: onSendWithWake, captureDetachedSend };
 }

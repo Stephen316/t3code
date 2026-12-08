@@ -1,6 +1,6 @@
 # Device wake
 
-The web and Electron New Chat toolbar includes a device picker. Selecting an offline device requests wake immediately. Sending a message in an offline device chat first asks “Start device?”. Cancel preserves the draft. After reconnection, send the retained message again. A successful wake request is not proof of boot: the client waits up to two minutes for the target T3 connection.
+The web and Electron New Chat toolbar includes a device picker. Selecting an offline device requests wake immediately. Saved devices remain selectable while offline. Cancel preserves the draft. Sending to an offline device wakes it and automatically submits the retained message after reconnection. Editing the draft or leaving the chat while it wakes cancels automatic submission. A successful wake request is not proof of boot: the client waits up to two minutes for the target T3 connection.
 
 Link the Windows environment in Settings → Labs → Linked environments before configuring wake. Use its saved environment UUID, not a display name. Run T3 Code and Tailscale on Windows at startup; GUI apps require a signed-in Windows session.
 

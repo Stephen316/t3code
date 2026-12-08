@@ -2009,9 +2009,7 @@ export default function ChatView(props: ChatViewProps) {
       if (ready) onEnvironmentChangeStable(nextEnvironmentId);
     });
   });
-  const onStartOfflineDeviceStable = useStableCallback(() => {
-    void deviceWake.start(environmentId, true);
-  });
+  const wakeEnvironmentStable = useStableCallback(() => deviceWake.start(environmentId, false));
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
@@ -3208,6 +3206,7 @@ export default function ChatView(props: ChatViewProps) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
+    wakeEnvironment: wakeEnvironmentStable,
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
@@ -3262,6 +3261,14 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback(onSend);
+  const onStartOfflineDeviceStable = useStableCallback(
+    (
+      dispatchMode?: Parameters<typeof onSend>[1],
+      submissionIntent?: Parameters<typeof onSend>[2],
+    ) => {
+      void onSend(undefined, dispatchMode, submissionIntent);
+    },
+  );
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,

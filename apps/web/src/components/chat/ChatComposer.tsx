@@ -395,7 +395,10 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
-  onStartOfflineDevice?: () => void;
+  onStartOfflineDevice?: (
+    dispatchMode?: ComposerDispatchMode,
+    submissionIntent?: ComposerSubmissionIntent,
+  ) => void;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -2368,7 +2371,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ) => {
     if (environmentUnavailable !== null && props.onStartOfflineDevice && hasMessageToSend) {
       event?.preventDefault();
-      props.onStartOfflineDevice();
+      props.onStartOfflineDevice(dispatchMode, submissionIntent);
       return false;
     }
     if (voiceInputActive && !options?.afterDictation) {

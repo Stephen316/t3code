@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useGT } from "gt-react";
+import { flushSync } from "react-dom";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { wakeAndWaitForDevice } from "@t3tools/client-runtime/connection";
 import { useEnvironments, readEnvironment } from "../state/environments";
@@ -110,7 +111,8 @@ export function useDeviceWake(scope: string) {
       });
       if (current.current !== pending || pending.controller.signal.aborted) return;
       current.current = null;
-      setRequest(null);
+      // A retained send must read the reconnected environment from the new render.
+      flushSync(() => setRequest(null));
       pending.resolve(true);
     } catch {
       if (current.current !== pending || pending.controller.signal.aborted) return;
