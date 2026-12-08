@@ -31,7 +31,7 @@ function environment(id: string, phase: EnvironmentPresentation["connection"]["p
 }
 
 describe("scratch device choices", () => {
-  it("keeps a saved PC selectable during hibernation and reconnection without cached server configuration", () => {
+  it("keeps a saved PC selectable before scratch configuration arrives and during hibernation or reconnection", () => {
     const mac = environment("mac", "connected");
     const project = {
       environmentId: mac.environmentId,
@@ -44,13 +44,12 @@ describe("scratch device choices", () => {
       updatedAt: "2026-01-01T00:00:00.000Z",
       isScratch: true,
     } as const;
-    for (const phase of ["offline", "reconnecting"] as const) {
+    for (const phase of ["connected", "offline", "reconnecting"] as const) {
       const pc = environment("thy-pc", phase);
-      const unsupported = environment("unsupported", "connected");
       const choices = logicalProjectEnvironments({
         activeProject: project,
         scratchDraft: true,
-        environments: [pc, unsupported, mac],
+        environments: [pc, mac],
         allProjects: [project],
         primaryEnvironmentId: mac.environmentId,
         projectGroupingSettings: selectProjectGroupingSettings(DEFAULT_CLIENT_SETTINGS),

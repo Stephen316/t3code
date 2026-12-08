@@ -71,12 +71,7 @@ export function logicalProjectEnvironments({
         environment.connection.phase,
         environment.serverConfig,
       );
-      if (
-        scratchRoot === null &&
-        environment.connection.phase === "connected" &&
-        environment.environmentId !== activeProject.environmentId
-      )
-        continue;
+      // Keep saved devices visible while their scratch configuration is loading.
       const scratchProject =
         environment.environmentId === activeProject.environmentId
           ? activeProject
