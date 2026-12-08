@@ -1,3 +1,4 @@
+import { useClientSettings, updateClientSettings } from "../../hooks/useSettings";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
@@ -8,6 +9,7 @@ import {
   type HtmlPreviewWidth,
   type EffortDisplay,
   type EnvironmentIdentificationMode,
+  MAX_SPOTIFY_BACKGROUND_BLUR,
   MAX_APPEARANCE_CONTRAST,
   MAX_GLASS_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
@@ -109,6 +111,16 @@ export function AppearanceSettingsPanel() {
   const m = useMessages();
   const customThemes = useCustomThemes();
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
+  const spotifyAlbumBackground = useClientSettings((settings) => settings.spotifyAlbumBackground);
+  const spotifyBackgroundBlur = useClientSettings((settings) => settings.spotifyBackgroundBlur);
+  const spotifyBlurSliderStyle = {
+    "--settings-slider-progress": `${(spotifyBackgroundBlur / MAX_SPOTIFY_BACKGROUND_BLUR) * 100}%`,
+    "--settings-slider-fill-offset": `${0.5 - spotifyBackgroundBlur / MAX_SPOTIFY_BACKGROUND_BLUR}rem`,
+  } as CSSProperties;
+  const supportsSpotifyBackground =
+    typeof window !== "undefined" &&
+    window.desktopBridge?.getClientPlatform() === "darwin" &&
+    window.desktopBridge.getSpotifyArtwork !== undefined;
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const environmentStageLabel = useEnvironmentStageLabel();
@@ -174,6 +186,72 @@ export function AppearanceSettingsPanel() {
           />
         </div>
       </SettingsSection>
+
+      {supportsSpotifyBackground && (
+        <SettingsSection title={gt`Spotify`}>
+          <SettingsRow
+            {...searchableSetting("spotify-album-background")}
+            description={gt`Use the album cover playing in Spotify on this Mac as your chat background. macOS may ask you to allow access to Spotify. Pausing restores your theme.`}
+            control={
+              <Switch
+                checked={spotifyAlbumBackground}
+                aria-label={gt`Spotify album background`}
+                onCheckedChange={(checked) => {
+                  void updateClientSettings({ spotifyAlbumBackground: checked });
+                }}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("setting-spotify-background-blur")}
+            description={gt`Soften the album artwork while keeping chat text sharp. Set to zero for no blur.`}
+            resetAction={
+              spotifyBackgroundBlur !== DEFAULT_UNIFIED_SETTINGS.spotifyBackgroundBlur ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset Spotify blur to default`}
+                  onClick={() => {
+                    void updateClientSettings({
+                      spotifyBackgroundBlur: DEFAULT_UNIFIED_SETTINGS.spotifyBackgroundBlur,
+                    });
+                  }}
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output
+                  className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="spotify-background-blur"
+                >
+                  {spotifyBackgroundBlur}px
+                </output>
+                <input
+                  id="spotify-background-blur"
+                  aria-label={gt`Spotify background blur`}
+                  className="settings-slider min-w-0 flex-1"
+                  type="range"
+                  min={0}
+                  max={MAX_SPOTIFY_BACKGROUND_BLUR}
+                  step={1}
+                  disabled={!spotifyAlbumBackground}
+                  value={spotifyBackgroundBlur}
+                  style={spotifyBlurSliderStyle}
+                  onChange={(event) => {
+                    const spotifyBackgroundBlur = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(spotifyBackgroundBlur) &&
+                      spotifyBackgroundBlur >= 0 &&
+                      spotifyBackgroundBlur <= MAX_SPOTIFY_BACKGROUND_BLUR
+                    ) {
+                      void updateClientSettings({ spotifyBackgroundBlur });
+                    }
+                  }}
+                />
+              </div>
+            }
+          />
+        </SettingsSection>
+      )}
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow
