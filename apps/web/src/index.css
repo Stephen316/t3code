@@ -2735,6 +2735,16 @@ code {
   outline-offset: -2px;
 }
 
+/* The left timeline rail provides navigation; keep native scrolling without
+   painting a second scrollbar along the right edge of the conversation. */
+.messages-timeline-scroll {
+  scrollbar-width: none;
+}
+
+.messages-timeline-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
