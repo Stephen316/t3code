@@ -46,24 +46,19 @@ export function SidebarProjectDirectory({
         <SidebarInput
           nativeInput
           type="search"
-          aria-label={gt("Search projects")}
-          placeholder={gt("Search projects")}
+          aria-label={gt`Search projects`}
+          placeholder={gt`Search projects`}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={gt("Add project")}
-          onClick={onAddProject}
-        >
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Add project`} onClick={onAddProject}>
           <FolderPlusIcon />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label={gt("New thread")} onClick={onNewThread}>
+        <Button variant="ghost" size="icon-sm" aria-label={gt`New thread`} onClick={onNewThread}>
           <SquarePenIcon />
         </Button>
       </div>
-      <ul className="flex flex-col gap-1" aria-label={gt("Projects")}>
+      <ul className="flex flex-col gap-1" aria-label={gt`Projects`}>
         {visible.map((project) => {
           const totals = project.memberProjectRefs.reduce(
             (sum, ref) => {
@@ -92,13 +87,11 @@ export function SidebarProjectDirectory({
                   {totals.live > 0 || totals.complete > 0 ? (
                     <span className="mt-1 flex gap-3 text-xs">
                       {totals.live > 0 ? (
-                        <span className="text-info">
-                          {gt("{count} live", { count: totals.live })}
-                        </span>
+                        <span className="text-info">{gt`${{ count: totals.live }} live`}</span>
                       ) : null}
                       {totals.complete > 0 ? (
                         <span className="text-success">
-                          {gt("{count} complete", { count: totals.complete })}
+                          {gt`${{ count: totals.complete }} complete`}
                         </span>
                       ) : null}
                     </span>
@@ -111,9 +104,7 @@ export function SidebarProjectDirectory({
         })}
       </ul>
       {visible.length === 0 ? (
-        <p className="px-2.5 py-3 text-sm text-sidebar-muted-foreground">
-          {gt("No projects found")}
-        </p>
+        <p className="px-2.5 py-3 text-sm text-sidebar-muted-foreground">{gt`No projects found`}</p>
       ) : null}
     </div>
   );

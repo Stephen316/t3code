@@ -97,15 +97,15 @@ function GridPane({
     <div className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background">
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border px-2 text-xs">
         <select
-          aria-label={gt("Chat in this pane")}
+          aria-label={gt`Chat in this pane`}
           className="min-w-0 flex-1 truncate bg-transparent text-foreground outline-none"
           value={threadKey ?? ""}
           onChange={(event) => setSlot(index, event.target.value || null)}
         >
-          <option value="">{gt("Choose a chat…")}</option>
+          <option value="">{gt`Choose a chat…`}</option>
           {options.map(({ key, s }) => (
             <option key={key} value={key}>
-              {s.title || gt("Untitled")}
+              {s.title || gt`Untitled`}
             </option>
           ))}
         </select>
@@ -114,7 +114,7 @@ function GridPane({
             <button
               type="button"
               className="rounded p-1 text-muted-foreground hover:text-foreground"
-              aria-label={gt("Open as the main chat")}
+              aria-label={gt`Open as the main chat`}
               onClick={openFull}
             >
               <Maximize2Icon className="size-3.5" />
@@ -122,7 +122,7 @@ function GridPane({
             <button
               type="button"
               className="rounded p-1 text-muted-foreground hover:text-foreground"
-              aria-label={gt("Clear this pane")}
+              aria-label={gt`Clear this pane`}
               onClick={() => setSlot(index, null)}
             >
               <XIcon className="size-3.5" />
@@ -134,7 +134,7 @@ function GridPane({
         <EmbeddedGridChat threadRef={threadRef} onOpenFull={openFull} />
       ) : (
         <p className="m-auto p-3 text-xs text-muted-foreground">
-          {threadRef === null ? gt("Pick a chat to show here.") : gt("Loading the thread…")}
+          {threadRef === null ? gt`Pick a chat to show here.` : gt`Loading the thread…`}
         </p>
       )}
     </div>

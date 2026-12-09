@@ -24,7 +24,11 @@ export function subprojectWorkspacePath(parent: string, name: string): string {
   if (!folder || folder === "." || folder === ".." || /[\\/:\x00-\x1f]/.test(folder)) {
     throw new Error("Subproject name must be a single folder name.");
   }
-  return resolveProjectPathForDispatch(`./${folder}`, parent);
+  return resolveProjectPathForDispatch(
+    `./${folder}`,
+    parent,
+    /^[A-Za-z]:[\\/]|^\\\\/.test(parent) ? "win32" : "linux",
+  );
 }
 
 export function findSubprojectWorkspace<

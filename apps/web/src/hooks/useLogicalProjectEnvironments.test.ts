@@ -27,6 +27,7 @@ function environment(id: string, phase: EnvironmentPresentation["connection"]["p
     connection: { phase, error: null, traceId: null },
     refusedRouteIds: [],
     serverConfig: null,
+    pinned: false,
   } satisfies EnvironmentPresentation;
 }
 

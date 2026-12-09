@@ -18,6 +18,7 @@ export function resolveThreadDetailsCardDensity(
 export function resolveThreadDetailsCardLayout({
   container,
   narrowestWidth = container.width,
+  width: minimumWidth = THREAD_DETAILS_CARD_WIDTH,
   lane,
   frame,
   overlapsDetailsCard = false,
@@ -27,6 +28,8 @@ export function resolveThreadDetailsCardLayout({
   container: { width: number; height: number };
   // While a panel animates the container, the card fits only if it fits at both ends.
   narrowestWidth?: number;
+  /** The measured --thread-details-panel-width, which scales with the interface font size. */
+  width?: number;
   lane: { padding: number; minChatWidth: number };
   frame: PreviewMiniPlayerFrame | null;
   overlapsDetailsCard?: boolean;
@@ -41,8 +44,8 @@ export function resolveThreadDetailsCardLayout({
     lane.padding -
     lane.minChatWidth;
   const width = Math.max(
-    THREAD_DETAILS_CARD_WIDTH,
-    Math.min(preferredWidth, THREAD_DETAILS_CARD_MAX_WIDTH, availableWidth),
+    minimumWidth,
+    Math.min(Math.max(preferredWidth, minimumWidth), THREAD_DETAILS_CARD_MAX_WIDTH, availableWidth),
   );
   const x = container.width - width - gap;
   // The transition ends are sampled once, so a resize mid-animation can leave them

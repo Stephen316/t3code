@@ -20,9 +20,9 @@ export function ComposerDevicePicker(props: {
   return (
     <Menu>
       <SharedTooltipTrigger
-        label={gt("Device: {device}", { device: active?.label ?? gt("Device") })}
+        label={gt`Device: ${{ device: active?.label ?? gt`Device` }}`}
         render={
-          <MenuTrigger render={<ComposerControl size="xs" aria-label={gt("Choose device")} />} />
+          <MenuTrigger render={<ComposerControl size="xs" aria-label={gt`Choose device`} />} />
         }
       >
         <EnvironmentMachineIcon kind={active?.machine ?? "desktop"} className="size-3.5" />
@@ -39,8 +39,8 @@ export function ComposerDevicePicker(props: {
               {environments.find(
                 (candidate) => candidate.environmentId === environment.environmentId,
               )?.connection.phase === "connected"
-                ? gt("Online")
-                : gt("Offline")}
+                ? gt`Online`
+                : gt`Offline`}
             </span>
           </MenuItem>
         ))}

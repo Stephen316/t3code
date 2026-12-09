@@ -119,9 +119,7 @@ export function useDeviceWake(scope: string) {
       setRequest({
         ...pending,
         phase: "confirm",
-        error: gt(
-          "The device did not reconnect. Check that T3 Code and Tailscale are running, then try again.",
-        ),
+        error: gt`The device did not reconnect. Check that T3 Code and Tailscale are running, then try again.`,
       });
     }
   };
@@ -132,13 +130,13 @@ export function useDeviceWake(scope: string) {
     return new Promise((resolve) => {
       const pending: StartRequest = {
         environmentId,
-        label: readEnvironment(environmentId)?.label ?? gt("Device"),
+        label: readEnvironment(environmentId)?.label ?? gt`Device`,
         resolve,
         controller: new AbortController(),
         phase: "confirm",
         error: brokers.has(environmentId)
           ? null
-          : gt("Wake is not configured for this device on a connected host."),
+          : gt`Wake is not configured for this device on a connected host.`,
       };
       current.current = pending;
       setRequest(pending);
@@ -156,15 +154,13 @@ export function useDeviceWake(scope: string) {
         <AlertDialogHeader>
           <AlertDialogTitle>
             {request?.phase === "starting"
-              ? gt("Starting {device}…", { device: request.label })
-              : gt("Start device?")}
+              ? gt`Starting ${{ device: request.label }}…`
+              : gt`Start device?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {request?.phase === "starting"
-              ? gt("Waiting for {device} to reconnect to T3 Code.", { device: request.label })
-              : gt("{device} is offline. Start it now? Your message will stay in the draft.", {
-                  device: request?.label ?? gt("Device"),
-                })}
+              ? gt`Waiting for ${{ device: request.label }} to reconnect to T3 Code.`
+              : gt`${{ device: request?.label ?? gt`Device` }} is offline. Start it now? Your message will stay in the draft.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {request?.error ? (
@@ -174,7 +170,7 @@ export function useDeviceWake(scope: string) {
         ) : null}
         <AlertDialogFooter>
           <Button variant="outline" onClick={cancel}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
           <Button
             disabled={
@@ -184,7 +180,7 @@ export function useDeviceWake(scope: string) {
               if (current.current) void begin(current.current);
             }}
           >
-            {request?.phase === "starting" ? gt("Starting…") : gt("Start device")}
+            {request?.phase === "starting" ? gt`Starting…` : gt`Start device`}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

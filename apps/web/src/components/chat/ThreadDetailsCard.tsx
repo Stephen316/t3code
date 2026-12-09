@@ -43,7 +43,7 @@ export function ThreadDetailsCard({
   const gt = useGT();
   const [, setWidth] = useThreadDetailsWidth();
   const [drag, setDrag] = useState<{ x: number; width: number } | null>(null);
-  const detailsArea = workspaceAreaProps("details", 3, gt("Thread details"));
+  const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
   const placement = canvas?.detailsCardPlacement ?? null;
@@ -141,6 +141,17 @@ export function ThreadDetailsCard({
       handle={handle}
       open={mode === "popover" && popoverOpen}
       onOpenChange={(open, details) => {
+        // Escape during a block drag cancels the drag, which listens on the document.
+        if (
+          !open &&
+          details.reason === "escape-key" &&
+          details.event.target instanceof Element &&
+          details.event.target.closest("[aria-roledescription='sortable'][aria-pressed='true']")
+        ) {
+          details.cancel();
+          details.allowPropagation();
+          return;
+        }
         const target =
           details.reason === "focus-out"
             ? (details.event as FocusEvent).relatedTarget
@@ -176,7 +187,7 @@ export function ThreadDetailsCard({
           <div
             role="separator"
             tabIndex={0}
-            aria-label={gt("Thread details")}
+            aria-label={gt`Thread details`}
             aria-orientation="vertical"
             aria-valuemin={THREAD_DETAILS_CARD_WIDTH}
             aria-valuemax={THREAD_DETAILS_CARD_MAX_WIDTH}

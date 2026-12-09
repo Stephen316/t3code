@@ -3,7 +3,8 @@ import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { isListedThreadLineage } from "@t3tools/contracts";
 import { isLatestRunSettled } from "../../session-logic";
-import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 
 export function projectDirectoryCounts(
   threads: readonly EnvironmentThreadShell[],
