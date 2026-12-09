@@ -1,19 +1,16 @@
+import { projectDirectoryCounts } from "./SidebarProjectDirectory.logic";
 import { filterTopLevelProjects, useSidebarSubprojects } from "../../hooks/useSidebarSubprojects";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   useQuietThreadShells,
   useHiddenThreadKeys,
   useDelegatedUnderParent,
 } from "../../state/entities";
-import { isLatestRunSettled } from "../../session-logic";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { useGT } from "gt-react";
 import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 
 import { useUiStateStore } from "../../uiStateStore";
-import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -37,26 +34,7 @@ export function SidebarProjectDirectory({
   const hidden = useHiddenThreadKeys();
   const delegated = useDelegatedUnderParent();
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const counts = new Map<string, { live: number; complete: number }>();
-  for (const thread of threads) {
-    const key = scopedThreadKey({ environmentId: thread.environmentId, threadId: thread.id });
-    if (thread.deletedAt !== null || hidden.has(key) || delegated.has(key)) continue;
-    const projectKey = `${thread.environmentId}:${thread.projectId}`;
-    const count = counts.get(projectKey) ?? { live: 0, complete: 0 };
-    if (threadRuntimeIsActive(thread.runtime)) count.live++;
-    else if (
-      thread.latestRun?.status === "completed" &&
-      hasUnseenCompletion({
-        ...thread,
-        lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisits[key]),
-      }) &&
-      isLatestRunSettled(thread.latestRun, thread.runtime) &&
-      !thread.hasPendingApprovals &&
-      !thread.hasPendingUserInput
-    )
-      count.complete++;
-    counts.set(projectKey, count);
-  }
+  const counts = projectDirectoryCounts(threads, hidden, delegated, localVisits);
   const [query, setQuery] = useState("");
   const visible = filterTopLevelProjects(projects, byProject).filter((project) =>
     project.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
