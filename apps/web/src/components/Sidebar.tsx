@@ -266,6 +266,7 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
+  completeSidebarRouteReveal,
   resolveSidebarRouteReveal,
   type SidebarRouteReveal,
   useActiveRowReveal,
@@ -1144,7 +1145,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The viewport outlives the scope and does not anchor, so a new list starts at the top.
   // A chosen scope spends the pending reveal: the directory mounts no rows to spend it.
   const setProjectScopeKeys = (keys: readonly string[]) => {
-    routeReveal.pendingKey = null;
+    completeSidebarRouteReveal(routeReveal);
     clearSelection();
     setPersistedProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
@@ -4107,7 +4108,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               EMPTY_PROVIDER_ENTRIES
                             }
                             timestampFormat={timestampFormat}
-                            onThreadClick={handleThreadClick}
+                            onThreadClick={handleThreadClickStable}
                             onThreadActivate={navigateToThread}
                             onStartRename={startThreadRename}
                             onRenameTitleChange={setRenamingTitle}
@@ -4219,7 +4220,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                       className={cn("size-4 shrink-0", !showMore && "rotate-180")}
                                     />
                                     {showMore
-                                      ? gt`{count, plural, one {Show ${{ count: folder.hiddenThreads.length }} more} other {Show ${{ count: folder.hiddenThreads.length }} more}}`
+                                      ? gt`Show ${{ count: folder.hiddenThreads.length }} more`
                                       : gt`Show less`}
                                   </button>
                                 </li>,
@@ -4360,7 +4361,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ? gt`Loading`
                             : olderSettledShelf.failed
                               ? gt`Could not load older threads. Retry`
-                              : gt`{count, plural, one {Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more} other {Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more}}`}
+                              : gt`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`}
                         </button>
                       </li>
                     ) : null}

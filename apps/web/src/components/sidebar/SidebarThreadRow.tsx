@@ -1567,7 +1567,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "projectIcon":
         return projectFavicon;
       case "projectName":
-        return props.projectDisplayName ? (
+        return !props.hideProjectLabel && props.projectDisplayName ? (
           <span
             className={cn(
               "truncate font-normal text-secondary-label text-xs",

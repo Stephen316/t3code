@@ -9,7 +9,6 @@ import { SquarePenIcon, XIcon } from "lucide-react";
 import {
   memo,
   useState,
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -278,7 +277,12 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             </span>
           </div>
           {props.hideProjectLabel ? null : (
-            <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
+            <div
+              className="mt-0.5 truncate text-sm font-medium text-foreground/90"
+              dir={markdownProseDirection(preview)}
+            >
+              {preview}
+            </div>
           )}
         </div>
       </div>

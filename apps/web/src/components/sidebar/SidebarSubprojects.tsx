@@ -84,10 +84,10 @@ export function SidebarSubprojectControls({
                 if (editingId === null && createFolder) folder = await createFolder(name.trim());
               } catch (error) {
                 setFailure(error instanceof Error ? error.message : gt`Could not create folder`);
-                return;
-              } finally {
                 setSaving(false);
+                return;
               }
+              setSaving(false);
               const id = editingId ?? randomUUID();
               onChange((current) =>
                 editingId === null

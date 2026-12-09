@@ -208,7 +208,7 @@ describe("sidebar project folder new thread", () => {
     await userEvent.click(
       screen.getByRole("list", { name: "Projects" }).getByRole("button").first(),
     );
-    await userEvent.click(screen.getByRole("button", { name: "New thread in acme/demo-repo" }));
+    await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }));
 
     expect(startThread).toHaveBeenCalledExactlyOnceWith(dev1ProjectRef);
   });
