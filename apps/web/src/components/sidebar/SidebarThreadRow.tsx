@@ -1658,13 +1658,31 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       .filter((item) => item.node !== null)
       .map((item) => <Fragment key={item.token.key}>{item.node}</Fragment>);
   };
+  // A project-less card should put its age beside the title instead of reserving a header.
+  const compactHeader =
+    variant === "card" &&
+    props.layout.keepLines.length === 0 &&
+    props.layout.middle.some((token) => token.id === "title") &&
+    !props.layout.top.some(
+      (token) => token.id !== "time" && token.id !== "spacer" && nodeFor(token) !== null,
+    );
+  const layout = compactHeader
+    ? {
+        ...props.layout,
+        top: [
+          ...props.layout.middle,
+          ...props.layout.top.filter((token) => token.id === "spacer" || nodeFor(token) !== null),
+        ],
+        middle: [],
+      }
+    : props.layout;
   const titleLine =
     (["top", "middle", "bottom"] as const).find((line) =>
-      props.layout[line].some((token) => token.id === "title"),
+      layout[line].some((token) => token.id === "title"),
     ) ?? "middle";
   // Under Fit, a wrapped title takes a second line only when it needs one. Same height reserves it,
   // and so does the top line, where hover controls narrow the title and would make it rewrap.
-  const titleGrows = titleWraps && titleLine !== "top" && props.layout.keepLines.length === 0;
+  const titleGrows = titleWraps && titleLine !== "top" && layout.keepLines.length === 0;
   const inFolderVariant = variant === "folder" || variant === "folder-multiline";
   // Folder rows sit under their project and draw the title themselves: the title's line keeps its
   // other items, and every other line joins one line under it.
@@ -1682,22 +1700,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ? {
           lines: {
             top: [],
-            middle: withoutFolderItems(props.layout[titleLine]),
+            middle: withoutFolderItems(layout[titleLine]),
             bottom: withoutStraySpacers(
               (["top", "middle", "bottom"] as const)
                 .filter((line) => line !== titleLine)
-                .flatMap((line) => withoutFolderItems(props.layout[line])),
+                .flatMap((line) => withoutFolderItems(layout[line])),
             ),
           },
           titleLine: "middle",
           // The merged line keeps whenever any of the card's lines is kept.
-          keepLines: props.layout.keepLines.length > 0 ? ["bottom"] : [],
+          keepLines: layout.keepLines.length > 0 ? ["bottom"] : [],
           hasContent: (token) => nodeFor(token) !== null,
         }
       : {
-          lines: props.layout,
+          lines: layout,
           titleLine,
-          keepLines: props.layout.keepLines,
+          keepLines: layout.keepLines,
           hasContent: (token) => nodeFor(token) !== null,
         },
   );
@@ -1706,10 +1724,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
-  const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
+  const slotTime = layout.top.at(-1)?.id === "time" ? layout.top.at(-1) : undefined;
   const timeInStatusSlot = slotTime !== undefined;
   // A hidden time leaves the status in the corner, so a status never goes missing.
-  const statusInSlot = timeInStatusSlot || props.layout.hidden.some((token) => token.id === "time");
+  const statusInSlot = timeInStatusSlot || layout.hidden.some((token) => token.id === "time");
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
   // The pin sits after a leading project icon, where it sat before the line could be arranged.
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
