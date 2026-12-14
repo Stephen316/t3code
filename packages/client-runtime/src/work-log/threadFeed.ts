@@ -3000,6 +3000,15 @@ export function buildThreadFeed(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "todo_list" || item.type === "checkpoint") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    // Claude's startup scan includes unused plugins, including on older remote hosts.
+    // Gateway tool requests and explicit setup emit their own actionable sign-in notices.
+    if (
+      item.type === "system_notice" &&
+      item.mcpSignIn !== undefined &&
+      item.mcpSignIn.requested !== true &&
+      item.nativeItemRef?.nativeId?.startsWith("mcp-sign-in:")
+    )
+      continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
