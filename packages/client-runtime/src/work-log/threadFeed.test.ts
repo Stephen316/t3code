@@ -57,6 +57,34 @@ it.each(["info", "warning", "error", undefined] as const)(
   },
 );
 
+it.each([
+  { nativeId: "mcp-sign-in:turn:plugin:canva:canva", requested: false, visible: false },
+  { nativeId: "mcp-sign-in:turn:linear", requested: false, visible: false },
+  { nativeId: "mcp-sign-in:turn:linear", requested: true, visible: true },
+  { nativeId: null, requested: false, visible: true },
+  { nativeId: null, requested: true, visible: true },
+])("shows only actionable MCP sign-ins: %j", ({ nativeId, requested, visible }) => {
+  const item: OrchestrationV2TurnItem = {
+    ...base("notice", "2026-08-29T00:00:00.000Z", 1),
+    type: "system_notice",
+    message: "Sign in to use this server",
+    mcpSignIn: requested ? { server: "linear", requested: true } : { server: "linear" },
+    nativeItemRef:
+      nativeId === null
+        ? null
+        : {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            nativeId,
+            strength: "weak",
+          },
+  };
+  const cache = createThreadFeedCache();
+  const rows = [projected(item, 0)];
+  const feed = buildThreadFeed(rows, { cache });
+  expect(feed.length > 0).toBe(visible);
+  expect(buildThreadFeed(rows, { cache })).toEqual(feed);
+});
+
 it("shows a captured MCP app for a failed deferred write", () => {
   const mcpApp = {
     attachmentId: "deferred-app-html",

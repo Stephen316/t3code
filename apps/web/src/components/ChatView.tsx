@@ -235,6 +235,8 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
+import { ComposerDevicePicker } from "./chat/ComposerDevicePicker";
+import { useDeviceWake } from "../hooks/useDeviceWake";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -2151,6 +2153,14 @@ export default function ChatView(props: ChatViewProps) {
     sendInFlightRef,
   });
 
+  const deviceWake = useDeviceWake(routeThreadKey);
+  const onDeviceEnvironmentChangeStable = useStableCallback((nextEnvironmentId: EnvironmentId) => {
+    void deviceWake.start(nextEnvironmentId, false).then((ready) => {
+      if (ready) onEnvironmentChangeStable(nextEnvironmentId);
+    });
+  });
+  const wakeEnvironmentStable = useStableCallback(() => deviceWake.start(environmentId, false));
+
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
   const canInterruptRunningThread =
@@ -3160,7 +3170,7 @@ export default function ChatView(props: ChatViewProps) {
           (env) => env.environmentId === currentId,
         );
         const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
-        if (next) onEnvironmentChangeStable(next.environmentId);
+        if (next) onDeviceEnvironmentChangeStable(next.environmentId);
       },
       "thread.steerQueuedMessage": ({ event }) => {
         if (event.isComposing || event.keyCode === 229) return false;
@@ -3376,6 +3386,7 @@ export default function ChatView(props: ChatViewProps) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
+    wakeEnvironment: wakeEnvironmentStable,
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
@@ -3430,6 +3441,14 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback(onSend);
+  const onStartOfflineDeviceStable = useStableCallback(
+    (
+      dispatchMode?: Parameters<typeof onSend>[1],
+      submissionIntent?: Parameters<typeof onSend>[2],
+    ) => {
+      void onSend(undefined, dispatchMode, submissionIntent);
+    },
+  );
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4252,6 +4271,7 @@ export default function ChatView(props: ChatViewProps) {
                                     : undefined
                                 }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
+                                onStartOfflineDevice={onStartOfflineDeviceStable}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
@@ -4378,7 +4398,7 @@ export default function ChatView(props: ChatViewProps) {
                                     ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
                                     : {})}
                                   {...(canChangeEnvironment
-                                    ? { onEnvironmentChange: onEnvironmentChangeStable }
+                                    ? { onEnvironmentChange: onDeviceEnvironmentChangeStable }
                                     : {})}
                                   autoEnvironmentLabel={autoEnvironmentLabel}
                                   onAutoEnvironment={
@@ -4390,6 +4410,15 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
+                                  deviceControl={
+                                    draftId && !envLocked ? (
+                                      <ComposerDevicePicker
+                                        environmentId={environmentId}
+                                        environments={logicalProjectEnvironments}
+                                        onSelect={onDeviceEnvironmentChangeStable}
+                                      />
+                                    ) : undefined
+                                  }
                                   {...(isServerThread
                                     ? {}
                                     : {
@@ -4496,7 +4525,7 @@ export default function ChatView(props: ChatViewProps) {
                       : undefined
                   }
                   {...(canChangeEnvironment
-                    ? { onEnvironmentChange: onEnvironmentChangeStable }
+                    ? { onEnvironmentChange: onDeviceEnvironmentChangeStable }
                     : {})}
                   onEnvModeChange={onEnvModeChangeStable}
                   envMode={envMode}
@@ -4629,6 +4658,7 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
+      {deviceWake.dialog}
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}

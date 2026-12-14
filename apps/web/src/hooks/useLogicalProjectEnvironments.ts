@@ -25,6 +25,31 @@ export function useLogicalProjectEnvironments(
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
 
+  return logicalProjectEnvironments({
+    activeProject,
+    scratchDraft,
+    environments,
+    allProjects,
+    primaryEnvironmentId,
+    projectGroupingSettings,
+  });
+}
+
+export function logicalProjectEnvironments({
+  activeProject,
+  scratchDraft,
+  environments,
+  allProjects,
+  primaryEnvironmentId,
+  projectGroupingSettings,
+}: {
+  readonly activeProject: EnvironmentProject | null;
+  readonly scratchDraft: boolean;
+  readonly environments: ReturnType<typeof useEnvironments>["environments"];
+  readonly allProjects: readonly EnvironmentProject[];
+  readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly projectGroupingSettings: ReturnType<typeof selectProjectGroupingSettings>;
+}): readonly EnvironmentOption[] {
   if (!activeProject) return [];
   const environmentById = new Map(
     environments.map((environment) => [environment.environmentId, environment]),
@@ -47,8 +72,7 @@ export function useLogicalProjectEnvironments(
         environment.connection.phase,
         environment.serverConfig,
       );
-      if (scratchRoot === null && environment.environmentId !== activeProject.environmentId)
-        continue;
+      // Keep saved devices visible while their scratch configuration is loading.
       const scratchProject =
         environment.environmentId === activeProject.environmentId
           ? activeProject

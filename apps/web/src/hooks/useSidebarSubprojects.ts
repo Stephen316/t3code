@@ -27,7 +27,7 @@ export function subprojectWorkspacePath(parent: string, name: string): string {
   return resolveProjectPathForDispatch(
     `./${folder}`,
     parent,
-    /^[A-Za-z]:|\\/.test(parent) ? "win32" : "linux",
+    /^[A-Za-z]:[\\/]|^\\\\/.test(parent) ? "win32" : "linux",
   );
 }
 

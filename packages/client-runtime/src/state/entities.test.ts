@@ -1,3 +1,4 @@
+import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import {
   EnvironmentId,
   MessageId,

@@ -2859,6 +2859,16 @@ code {
   outline-offset: -2px;
 }
 
+/* The left timeline rail provides navigation; keep native scrolling without
+   painting a second scrollbar along the right edge of the conversation. */
+.messages-timeline-scroll {
+  scrollbar-width: none;
+}
+
+.messages-timeline-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
@@ -2869,7 +2879,8 @@ code {
   background-image: none !important;
 }
 
-:root[data-spotify-background] [data-workspace-area="conversation"]::before {
+:root[data-spotify-background] [data-workspace-area="conversation"]::before,
+:root[data-spotify-background-fading] [data-workspace-area="conversation"]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2877,6 +2888,7 @@ code {
   pointer-events: none;
   filter: blur(var(--spotify-background-blur, 6px));
   clip-path: inset(0);
+  background-color: var(--background);
   background-image:
     linear-gradient(
       color-mix(in srgb, var(--background) 86%, transparent),
@@ -2886,4 +2898,29 @@ code {
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
+}
+
+:root[data-spotify-background-fading] [data-workspace-area="conversation"]::after {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--background) 86%, transparent),
+      color-mix(in srgb, var(--background) 86%, transparent)
+    ),
+    var(--spotify-background-previous-image) !important;
+  animation: spotify-background-fade 800ms ease-in-out forwards;
+}
+
+@keyframes spotify-background-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-spotify-background-fading] [data-workspace-area="conversation"]::after {
+    display: none;
+  }
 }

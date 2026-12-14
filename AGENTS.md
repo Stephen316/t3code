@@ -1,5 +1,9 @@
 # T3 Code
 
+## Fork workflow preference
+
+After completing changes in this repository, automatically stage the task files, create a local commit, and push the working branch to the `fork` remote. Do not push directly to `main` or another protected branch. Run `vp run check:changed` before pushing. Skip committing or pushing only when the user explicitly requests it for that task.
+
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.

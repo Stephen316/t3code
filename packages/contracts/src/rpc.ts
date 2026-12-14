@@ -48,6 +48,7 @@ import {
   ChatGptHandoffInput,
   ChatGptHandoffState,
 } from "./providerSetup.ts";
+import { DeviceWakeInput, DeviceWakeResult, DeviceWakeError } from "./deviceWake.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -624,6 +625,8 @@ export const WS_METHODS = {
 
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
+  serverGetDeviceWakeTargets: "server.getDeviceWakeTargets",
+  serverWakeDevice: "server.wakeDevice",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
@@ -808,6 +811,17 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
     serverTime: Schema.optionalKey(IsoDateTime),
   }),
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerGetDeviceWakeTargetsRpc = Rpc.make(WS_METHODS.serverGetDeviceWakeTargets, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(EnvironmentId),
+  error: Schema.Union([DeviceWakeError, EnvironmentAuthorizationError]),
+});
+const WsServerWakeDeviceRpc = Rpc.make(WS_METHODS.serverWakeDevice, {
+  payload: DeviceWakeInput,
+  success: DeviceWakeResult,
+  error: Schema.Union([DeviceWakeError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetConfigRpc = Rpc.make(WS_METHODS.serverGetConfig, {
@@ -2717,6 +2731,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
+  WsServerGetDeviceWakeTargetsRpc,
+  WsServerWakeDeviceRpc,
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
