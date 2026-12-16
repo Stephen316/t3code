@@ -11,7 +11,9 @@ import { ComposerHandleContext } from "../../composerHandleContext";
 import { resolveShortcutCommand } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { isTerminalFocused } from "../../lib/terminalFocus";
-import { useQuietThreadShell, useVisibleThreadShells } from "../../state/entities";
+import { useVisibleThreadShells } from "../../state/entities";
+import { useThreadPopout } from "../../threadPopoutStore";
+import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
@@ -59,7 +61,7 @@ export function ChatGrid({
         <GridPane
           key={index}
           index={index}
-          threadKey={slots[index]}
+          threadKey={slots[index] === primaryKey ? null : slots[index]}
           excludedKeys={[primaryKey, ...slots.filter((_, i) => i !== index)]}
         />
       ))}
@@ -80,14 +82,17 @@ function GridPane({
   const navigate = useNavigate();
   const setSlot = useChatGridStore((store) => store.setSlot);
   const shells = useVisibleThreadShells();
-  const threadRef = threadKey === null ? null : parseScopedThreadKey(threadKey);
-  const shell = useQuietThreadShell(threadRef);
-  const options = shells
+  const choices = shells
     .filter((s) => s.archivedAt === null && s.lineage.sideChat !== true)
     .map((s) => ({ key: scopedThreadKey({ environmentId: s.environmentId, threadId: s.id }), s }))
     .filter(({ key }) => key === threadKey || !excludedKeys.includes(key))
-    .toSorted((a, b) => b.s.updatedAt.localeCompare(a.s.updatedAt))
-    .slice(0, PICKER_LIMIT);
+    .toSorted((a, b) => b.s.updatedAt.localeCompare(a.s.updatedAt));
+  // A saved grid slot must respect the same tag filter as the main window.
+  const selected = choices.find((choice) => choice.key === threadKey);
+  const threadRef = selected ? parseScopedThreadKey(selected.key) : null;
+  const poppedOut = useThreadPopout(threadRef) !== undefined;
+  const options = choices.slice(0, PICKER_LIMIT);
+  if (selected && !options.includes(selected)) options.push(selected);
   const openFull = () => {
     if (threadRef === null) return;
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
@@ -99,7 +104,7 @@ function GridPane({
         <select
           aria-label={gt`Chat in this pane`}
           className="min-w-0 flex-1 truncate bg-transparent text-foreground outline-none"
-          value={threadKey ?? ""}
+          value={selected?.key ?? ""}
           onChange={(event) => setSlot(index, event.target.value || null)}
         >
           <option value="">{gt`Choose a chat…`}</option>
@@ -130,12 +135,12 @@ function GridPane({
           </>
         ) : null}
       </div>
-      {threadRef !== null && shell !== null ? (
+      {threadRef !== null && poppedOut ? (
+        <PoppedOutThreadState threadRef={threadRef} />
+      ) : threadRef !== null ? (
         <EmbeddedGridChat threadRef={threadRef} onOpenFull={openFull} />
       ) : (
-        <p className="m-auto p-3 text-xs text-muted-foreground">
-          {threadRef === null ? gt`Pick a chat to show here.` : gt`Loading the thread…`}
-        </p>
+        <p className="m-auto p-3 text-xs text-muted-foreground">{gt`Pick a chat to show here.`}</p>
       )}
     </div>
   );

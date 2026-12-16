@@ -42,6 +42,7 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { DeviceConnectionStatus } from "./chat/ComposerDevicePicker";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject } from "../state/entities";
 import { environmentThreadShells } from "../state/threads";
@@ -477,6 +478,7 @@ const RunContextSelector = memo(function RunContextSelector({
                           <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                             {env.label}
                           </span>
+                          <DeviceConnectionStatus environment={env} />
                           <ProjectPinButton
                             name={env.label}
                             pinned={env.pinned === true}
@@ -1000,7 +1002,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {deviceControl}
+      {!showEnvironmentPicker && addTargets.length === 0 ? deviceControl : null}
       {trailing}
     </ComposerSurface.ContextStrip>
   );

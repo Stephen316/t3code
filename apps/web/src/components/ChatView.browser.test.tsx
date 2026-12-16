@@ -1,3 +1,5 @@
+import { allThreadsScope } from "../../test/sidebarScope";
+import { useChatGridStore } from "../chatGridStore";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -681,6 +683,36 @@ it("/side sends the draft's attachments and context, and keeps them when it does
   );
 });
 
+it("hands a grid pane to its pop-out and restores the pane when brought back", async () => {
+  const primary = threadWithHistory("grid-main", 1);
+  const secondary = threadWithHistory("grid-side", 1);
+  const ref = scopeThreadRef(ENVIRONMENT_ID, secondary.id);
+  using _environment = installFakeEnvironment([primary, secondary]);
+  const previous = useChatGridStore.getState();
+  using _grid = { [Symbol.dispose]: () => useChatGridStore.setState(previous, true) };
+  useChatGridStore.setState({ enabled: true, slots: [scopedThreadKey(ref), null, null] });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${primary.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const answer = page.getByText(`Answer 0 for ${secondary.id}.`);
+  await expect.element(answer).toBeVisible();
+  expect(await openThreadPopout(ref, () => import("./threadPopoutChat"))).toBe(true);
+  await expect.element(page.getByText("This thread is in its own window")).toBeVisible();
+  await expect.element(answer).not.toBeInTheDocument();
+  await expect.element(page.getByText(`Answer 0 for ${primary.id}.`)).toBeVisible();
+  await page.getByRole("button", { name: "Bring back here" }).click();
+  await expect.element(answer).toBeVisible();
+});
+
 it("/side in a thread pop-out starts nothing and keeps the draft", async () => {
   const thread = threadWithHistory("side-popout", 1);
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
@@ -1153,6 +1185,7 @@ it("a sent message keeps its prompt in the saved draft until its file finishes u
 // regression: #57058 clicking the open thread's sidebar row again left focus on the row
 it("clicking the open thread's sidebar row again keeps the composer ready to type", async () => {
   await page.viewport(1400, 900);
+  using _allThreads = allThreadsScope();
   const alpha = threadWithHistory("refocus-alpha", 1);
   const beta = threadWithHistory("refocus-beta", 1);
   using _environment = installFakeEnvironment([alpha, beta]);
@@ -1191,6 +1224,7 @@ it("clicking the open thread's sidebar row again keeps the composer ready to typ
 
 it("F2 right after clicking the open thread's sidebar row still starts its rename", async () => {
   await page.viewport(1400, 900);
+  using _allThreads = allThreadsScope();
   const alpha = threadWithHistory("rename-alpha", 1);
   const beta = threadWithHistory("rename-beta", 1);
   using _environment = installFakeEnvironment([alpha, beta]);

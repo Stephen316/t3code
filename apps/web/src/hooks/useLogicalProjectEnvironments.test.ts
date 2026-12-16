@@ -57,6 +57,7 @@ describe("scratch device choices", () => {
       });
       expect(choices.map(({ label }) => label)).toEqual(["mac", "thy-pc"]);
       expect(choices[1]?.projectId).toBeNull();
+      expect(choices.map((choice) => choice.connected)).toEqual([true, phase === "connected"]);
     }
   });
 });

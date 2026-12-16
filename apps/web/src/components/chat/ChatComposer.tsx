@@ -2404,9 +2404,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
   const canStartOfflineDevice =
-    environmentUnavailable !== null && props.onStartOfflineDevice !== undefined;
+    environmentUnavailable !== null &&
+    props.onStartOfflineDevice !== undefined &&
+    !activePendingProgress;
   const primaryActionSendDisabledReason = canStartOfflineDevice
-    ? null
+    ? (attachmentBlockReason ?? (speechInput.preparing ? gt`Preparing voice input` : null))
     : ((activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
       (speechInput.preparing ? gt`Preparing voice input` : null));
   const primaryActionEnvironmentUnavailable =
@@ -2824,11 +2826,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly ctrlEnter?: boolean;
     },
   ) => {
-    if (environmentUnavailable !== null && props.onStartOfflineDevice && hasMessageToSend) {
-      event?.preventDefault();
-      props.onStartOfflineDevice(dispatchMode, submissionIntent);
-      return false;
-    }
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
       const queuedOwnerKey = attachmentTargetKey;
@@ -2896,6 +2893,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
         });
       });
+      return false;
+    }
+    // Finish transcription first. A wake request may outlive this draft or this route.
+    if (canStartOfflineDevice && hasMessageToSend) {
+      event?.preventDefault();
+      if (
+        !composerSendHeld &&
+        !isSendBusy &&
+        !primaryActionSendDisabledReason &&
+        !notifyIfDraftWorkPending(attachmentTargetKey, m)
+      ) {
+        props.onStartOfflineDevice?.(dispatchMode, submissionIntent);
+      }
       return false;
     }
     if (

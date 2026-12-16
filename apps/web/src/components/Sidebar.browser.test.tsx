@@ -1,3 +1,4 @@
+import { allThreadsScope } from "../../test/sidebarScope";
 import appCss from "../index.css?inline";
 import {
   createMemoryHistory,
@@ -98,18 +99,6 @@ vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
   SidebarChromeFooter: () => null,
 }));
-
-const allThreadsKey = "t3code:sidebar-all-threads";
-function allThreadsScope() {
-  const previous = localStorage.getItem(allThreadsKey);
-  localStorage.setItem(allThreadsKey, "true");
-  return {
-    [Symbol.dispose]() {
-      if (previous === null) localStorage.removeItem(allThreadsKey);
-      else localStorage.setItem(allThreadsKey, previous);
-    },
-  };
-}
 
 function projectDirectoryScope() {
   const initial = useUiStateStore.getState().sidebarProjectScopeKeys;

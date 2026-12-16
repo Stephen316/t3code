@@ -4052,7 +4052,7 @@ export default function ChatView(props: ChatViewProps) {
     <PanelLayoutControls
       {...panelToggleControlProps}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
-      showChatGridControl={!embedded}
+      showChatGridControl={!embedded && !poppedOut}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
@@ -4640,7 +4640,10 @@ export default function ChatView(props: ChatViewProps) {
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
                                   deviceControl={
-                                    draftId && !envLocked ? (
+                                    draftId &&
+                                    !draftThread?.promotedTo &&
+                                    !envLocked &&
+                                    logicalProjectEnvironments.length === 1 ? (
                                       <ComposerDevicePicker
                                         environmentId={environmentId}
                                         environments={logicalProjectEnvironments}

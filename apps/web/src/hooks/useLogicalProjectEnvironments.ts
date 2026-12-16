@@ -63,6 +63,7 @@ export function logicalProjectEnvironments({
       label: environment?.label ?? environmentId,
       isPrimary: environmentId === primaryEnvironmentId,
       pinned: environment?.pinned === true,
+      connected: environment?.connection.phase === "connected",
       machine: resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
     });
   };
