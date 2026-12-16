@@ -269,7 +269,7 @@ export function SidebarSubprojectChats({
   onNewThread?: ((id: string) => void) | undefined;
   groups: readonly SidebarSubproject[];
   onChange?: ChangeSubprojects;
-  rows: readonly { key: string; node: ReactNode }[];
+  rows: readonly { key: string; anchor?: string; node: ReactNode }[];
   projectKey?: string;
   projects?: readonly { key: string; name: string }[];
   dragging?: boolean;
@@ -279,10 +279,14 @@ export function SidebarSubprojectChats({
   const editing = groups.find((group) => group.id === editingId);
   const assigned = new Set(groups.flatMap((group) => group.threadKeys));
   const sections = [
-    { id: "ungrouped", name: gt`Chats`, rows: rows.filter((row) => !assigned.has(row.key)) },
+    {
+      id: "ungrouped",
+      name: gt`Chats`,
+      rows: rows.filter((row) => !assigned.has(row.anchor ?? row.key)),
+    },
     ...groups.map((group) => ({
       ...group,
-      rows: rows.filter((row) => group.threadKeys.includes(row.key)),
+      rows: rows.filter((row) => group.threadKeys.includes(row.anchor ?? row.key)),
     })),
   ];
   return (

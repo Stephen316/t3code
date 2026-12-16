@@ -61,7 +61,10 @@ const make = Effect.gen(function* () {
       try: () => decodeWakeConfiguration(raw),
       catch: () => new DeviceWakeError({ reason: "configuration" }),
     });
-  }).pipe(Effect.mapError(() => new DeviceWakeError({ reason: "configuration" })));
+  }).pipe(
+    // oxlint-disable-next-line t3code/require-error-cause -- a schema failure may contain wake credentials, which must stay off the wire
+    Effect.mapError(() => new DeviceWakeError({ reason: "configuration" })),
+  );
   const wake = Effect.fn("DeviceWake.wake")(function* (environmentId: EnvironmentId) {
     const device = (yield* read).find((candidate) => candidate.environmentId === environmentId);
     if (!device) return yield* new DeviceWakeError({ reason: "not_configured" });
@@ -79,6 +82,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.timeout("10 seconds"),
+        // oxlint-disable-next-line t3code/require-error-cause -- the request includes the private endpoint and authorization headers
         Effect.mapError(() => new DeviceWakeError({ reason: "request_failed" })),
       );
     if (response.status !== 202) return yield* new DeviceWakeError({ reason: "unavailable" });

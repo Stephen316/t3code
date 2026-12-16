@@ -1,28 +1,20 @@
 import { expect, it, vi } from "vite-plus/test";
 
-const settings = vi.hoisted(() => ({ enabled: true, blur: 6, changed: () => {} }));
-vi.mock(
-  import("./hooks/useSettings"),
-  () =>
-    ({
-      getClientSettings: () => ({
-        spotifyAlbumBackground: settings.enabled,
-        spotifyBackgroundBlur: settings.blur,
-      }),
-      subscribeClientSettings: (listener: () => void) => {
-        settings.changed = listener;
-        return () => {
-          settings.changed = () => {};
-        };
-      },
-    }) as never,
-);
+import {
+  __setClientSettingsForTests,
+  getClientSettings,
+  persistClientSettingsPatch,
+} from "./hooks/useSettings";
 import { startSpotifyBackground } from "./spotifyBackground";
 
 function setup() {
   vi.useFakeTimers();
-  settings.enabled = true;
-  settings.blur = 6;
+  const previous = getClientSettings();
+  __setClientSettingsForTests({
+    ...previous,
+    spotifyAlbumBackground: true,
+    spotifyBackgroundBlur: 6,
+  });
   const properties = new Map<string, string>();
   const attributes = new Set<string>();
   const doc = Object.assign(new EventTarget(), {
@@ -58,6 +50,7 @@ function setup() {
     attributes,
     [Symbol.dispose]() {
       stop();
+      __setClientSettingsForTests(previous);
       vi.unstubAllGlobals();
       vi.useRealTimers();
     },
@@ -71,8 +64,7 @@ it("follows track changes and clears paused or unavailable artwork", async () =>
   expect(t.properties.get("--spotify-background-blur")).toBe("6px");
   await vi.advanceTimersByTimeAsync(5000);
   expect(t.attributes.has("data-spotify-background-fading")).toBe(false);
-  settings.blur = 0;
-  settings.changed();
+  await persistClientSettingsPatch({ spotifyBackgroundBlur: 0 }, async () => {});
   expect(t.properties.get("--spotify-background-blur")).toBe("0px");
   t.read.mockResolvedValue("https://i.scdn.co/image/b");
   await vi.advanceTimersByTimeAsync(5000);
@@ -99,13 +91,11 @@ it("ignores in-flight results after disable and suspends while hidden", async ()
       }),
   );
   await vi.advanceTimersByTimeAsync(5000);
-  settings.enabled = false;
-  settings.changed();
+  await persistClientSettingsPatch({ spotifyAlbumBackground: false }, async () => {});
   finish("https://i.scdn.co/image/stale");
   await vi.advanceTimersByTimeAsync(5000);
   expect(t.properties.has("--spotify-background-image")).toBe(false);
-  settings.enabled = true;
-  settings.changed();
+  await persistClientSettingsPatch({ spotifyAlbumBackground: true }, async () => {});
   await vi.advanceTimersByTimeAsync(0);
   expect(t.properties.has("--spotify-background-image")).toBe(true);
   t.doc.hidden = true;
@@ -136,8 +126,7 @@ it("keeps the previous background if the next cover fails to load", async () => 
   await vi.advanceTimersByTimeAsync(5000);
   expect(t.properties.get("--spotify-background-image")).toContain("image/a");
   expect(t.attributes.has("data-spotify-background-fading")).toBe(false);
-  settings.enabled = false;
-  settings.changed();
+  await persistClientSettingsPatch({ spotifyAlbumBackground: false }, async () => {});
   await vi.advanceTimersByTimeAsync(5000);
   expect(t.attributes.size).toBe(0);
 });

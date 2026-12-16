@@ -2,8 +2,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel";
 import type {
-  AcpAdapterV2ExtensionContext,
-  AcpAdapterV2SubagentUpdate,
+  AcpAdapterExtensionContext,
+  AcpAdapterSubagentUpdate,
 } from "@t3tools/provider-acp/server/adapter";
 
 // Hoplite streams each delegated task as a "Delegated task: <name>" tool call and re-sends
@@ -32,7 +32,7 @@ const HopliteSubagentsNotification = Schema.Struct({
   subagents: Schema.Array(HopliteSubagent),
 });
 
-type SubagentStatus = AcpAdapterV2SubagentUpdate["status"];
+type SubagentStatus = AcpAdapterSubagentUpdate["status"];
 
 /** T3 has no "needs approval" subagent state; the approval itself surfaces as a request. */
 function hopliteStatus(status: string): SubagentStatus {
@@ -125,7 +125,7 @@ export function makeHopliteSubagentRouting() {
     return byName === undefined ? undefined : byId.get(byName);
   };
 
-  const registerExtensions = (context: AcpAdapterV2ExtensionContext) =>
+  const registerExtensions = (context: AcpAdapterExtensionContext) =>
     context.runtime.handleExtNotification(
       HOPLITE_SUBAGENTS_NOTIFICATION,
       HopliteSubagentsNotification,
@@ -162,9 +162,7 @@ export function makeHopliteSubagentRouting() {
         ),
     );
 
-  const extractSubagentUpdate = (
-    tool: AcpToolCallState,
-  ): AcpAdapterV2SubagentUpdate | undefined => {
+  const extractSubagentUpdate = (tool: AcpToolCallState): AcpAdapterSubagentUpdate | undefined => {
     const name = DELEGATED_TASK_TITLE.exec(tool.title ?? "")?.[1]?.trim() ?? null;
     const known = lookup(tool, name);
     if (known === undefined && name === null) return undefined;

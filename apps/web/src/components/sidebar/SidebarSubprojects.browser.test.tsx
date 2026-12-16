@@ -1,4 +1,4 @@
-import { readLocalApi } from "../../localApi";
+import { page } from "vite-plus/test/browser";
 import { SidebarProvider } from "../ui/sidebar";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { DndContext, useSensor, useSensors, pointerWithin, type DragEndEvent } from "@dnd-kit/core";
@@ -9,8 +9,6 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { useSidebarSubprojects, type SidebarSubproject } from "../../hooks/useSidebarSubprojects";
 import { SidebarSubprojectChats, SidebarSubprojectControls } from "./SidebarSubprojects";
-
-vi.mock("../../localApi", () => ({ readLocalApi: vi.fn() }));
 
 function Harness() {
   const [groups, setGroups] = useState<readonly SidebarSubproject[]>([
@@ -33,19 +31,13 @@ function Harness() {
 it("groups chats under a heading and preserves chats when removing the subproject", async () => {
   await using screen = await render(<Harness />);
   await expect.element(screen.getByRole("heading", { name: "Chemistry" })).toBeVisible();
-  const show = vi.fn().mockResolvedValueOnce("edit").mockResolvedValueOnce("delete");
-  vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as NonNullable<
-    ReturnType<typeof readLocalApi>
-  >);
   await expect.element(screen.getByText("Manage subprojects")).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Chemistry", exact: true }).click({ button: "right" });
-  expect(show.mock.calls[0]?.[0]).toEqual([
-    { id: "edit", label: "Edit" },
-    { id: "delete", label: "Delete", destructive: true },
-  ]);
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await screen.getByRole("textbox", { name: "Subproject name" }).fill("Lab");
   await screen.getByRole("button", { name: "Save", exact: true }).click();
   await screen.getByRole("button", { name: "Lab", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await expect.element(screen.getByRole("heading", { name: "Lab" })).not.toBeInTheDocument();
   await expect.element(screen.getByText("Find Chemistry Files")).toBeVisible();
 });
