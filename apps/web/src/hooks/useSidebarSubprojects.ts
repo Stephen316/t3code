@@ -52,11 +52,15 @@ export function findSubprojectWorkspace<
 }
 
 export function filterTopLevelProjects<
-  T extends { memberProjectRefs: readonly { environmentId: string; projectId: string }[] },
+  T extends {
+    projectKey: string;
+    memberProjectRefs: readonly { environmentId: string; projectId: string }[];
+  },
 >(projects: readonly T[], byProject: Readonly<Record<string, readonly SidebarSubproject[]>>): T[] {
+  // A parent in another workspace cannot expose its children in this directory.
   const nestedProjects = new Set(
-    Object.values(byProject).flatMap((groups) =>
-      groups.flatMap((group) =>
+    projects.flatMap(({ projectKey }) =>
+      (byProject[projectKey] ?? []).flatMap((group) =>
         Object.entries(group.workspaceProjects ?? {}).map(
           ([environmentId, projectId]) => `${environmentId}:${projectId}`,
         ),
