@@ -45,6 +45,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
+  collapsedLimitGroups,
   nextPoolReset,
   poolSources,
   resolveThreadDetailsLimits,
@@ -52,7 +53,6 @@ import {
 } from "./ThreadDetailsUsage.logic";
 
 const LegacyCollapsedLimitGroups = Schema.Array(Schema.String);
-const isLegacyCollapsed = Schema.is(LegacyCollapsedLimitGroups);
 const CollapsedLimitGroups = Schema.Union([
   LegacyCollapsedLimitGroups,
   Schema.Record(Schema.String, Schema.Boolean),
@@ -137,15 +137,7 @@ export function ThreadDetailsUsage({
     {},
     CollapsedLimitGroups,
   );
-  function collapsedGroups(value: typeof saved) {
-    if (!isLegacyCollapsed(value)) return value;
-    // The old array implicitly marked every other visible group as open.
-    return Object.fromEntries([
-      ...groups.map(({ key }) => [key, false] as const),
-      ...value.map((key) => [key, true] as const),
-    ]);
-  }
-  const collapsed = collapsedGroups(saved);
+  const collapsed = collapsedLimitGroups(saved);
   if (!resolved && quotas.length === 0) return null;
 
   return (
@@ -191,9 +183,9 @@ export function ThreadDetailsUsage({
           return (
             <Collapsible
               key={key}
-              open={!(collapsed[key] ?? Boolean(weekly))}
+              open={!collapsed[key]}
               onOpenChange={(open) =>
-                setCollapsed((current) => ({ ...collapsedGroups(current), [key]: !open }))
+                setCollapsed((current) => ({ ...collapsedLimitGroups(current), [key]: !open }))
               }
               className="col-span-3 min-w-0"
             >

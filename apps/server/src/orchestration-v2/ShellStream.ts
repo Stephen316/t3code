@@ -130,15 +130,23 @@ export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(in
 });
 
 /**
- * Names the repository identities a list of project shells carries. A client sends back the one
+ * Names the repository identities and workspace memberships in a list of project shells. A client sends back the one
  * its HTTP snapshot had, and a resume that computes the same one skips its marked snapshot.
  */
 export function projectIdentitiesDigest(
-  projects: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "repositoryIdentity">>,
+  projects: ReadonlyArray<
+    Pick<OrchestrationProjectShell, "id" | "repositoryIdentity" | "isLearnProject">
+  >,
 ): string {
   const hash = NodeCrypto.createHash("sha256");
   for (const project of projects) {
-    hash.update(JSON.stringify([project.id, project.repositoryIdentity ?? null]));
+    hash.update(
+      JSON.stringify([
+        project.id,
+        project.repositoryIdentity ?? null,
+        project.isLearnProject === true,
+      ]),
+    );
   }
   return hash.digest("base64url");
 }
@@ -150,7 +158,10 @@ export function projectIdentitiesDigest(
  */
 export function resumeIdentityRoots(input: {
   readonly projects: ReadonlyArray<
-    Pick<OrchestrationProjectShell, "id" | "workspaceRoot" | "repositoryIdentity">
+    Pick<
+      OrchestrationProjectShell,
+      "id" | "workspaceRoot" | "repositoryIdentity" | "isLearnProject"
+    >
   >;
   readonly resolvedRepositoryIdentityRoots: ReadonlyArray<string>;
   readonly knownProjectIdentities: string | undefined;

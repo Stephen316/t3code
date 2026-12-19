@@ -95,10 +95,18 @@ export function mergeShellSnapshotProjects(
       if (resolvedRootSet?.has(project.workspaceRoot) === true) {
         // Refreshes re-resolve every root; an unchanged identity keeps the project's identity
         // so every subscriber (each pull request row, the sidebar) skips re-rendering.
-        if (sameData(project.repositoryIdentity, candidate.repositoryIdentity)) {
+        if (
+          project.isLearnProject === candidate.isLearnProject &&
+          sameData(project.repositoryIdentity, candidate.repositoryIdentity)
+        ) {
           return project;
         }
-        return { ...project, repositoryIdentity: candidate.repositoryIdentity };
+        // A symlink can change workspace without changing the registered path or Git identity.
+        return {
+          ...project,
+          repositoryIdentity: candidate.repositoryIdentity,
+          isLearnProject: candidate.isLearnProject,
+        };
       }
       if (project.repositoryIdentity == null && candidate.repositoryIdentity != null) {
         return { ...project, repositoryIdentity: candidate.repositoryIdentity };

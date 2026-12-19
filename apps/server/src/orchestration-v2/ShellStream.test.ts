@@ -35,6 +35,8 @@ import {
   loadSubscriberShellSnapshot,
   omitIdleSubagentShells,
   omitOlderSettledShells,
+  projectIdentitiesDigest,
+  resumeIdentityRoots,
   shellStreamItemFromEnrichmentRefresh,
   shellStreamItemFromThreadShell,
   shellStreamItemsFromInitialSnapshot,
@@ -536,6 +538,28 @@ describe("shellStreamItemsFromInitialSnapshot", () => {
       resolvedRepositoryIdentityRoots: ["/workspace/a"],
     });
     expect(JSON.stringify(items[1]).length).toBeLessThan(JSON.stringify(items[0]).length);
+  });
+
+  it("refreshes a cached shell when only its resolved Learn membership changes", () => {
+    const project = {
+      id: ProjectId.make("moved"),
+      workspaceRoot: "/alias",
+      repositoryIdentity: {
+        canonicalKey: "github.com/test/repo",
+        locator: {
+          source: "git-remote" as const,
+          remoteName: "origin",
+          remoteUrl: "https://github.com/test/repo.git",
+        },
+      },
+    };
+    expect(
+      resumeIdentityRoots({
+        projects: [{ ...project, isLearnProject: true }],
+        knownProjectIdentities: projectIdentitiesDigest([project]),
+        resolvedRepositoryIdentityRoots: [project.workspaceRoot],
+      }),
+    ).toEqual([project.workspaceRoot]);
   });
 
   it("omits duplicate project frames when resolved projects already carry repositoryIdentity", () => {

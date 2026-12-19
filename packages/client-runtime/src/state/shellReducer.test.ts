@@ -101,6 +101,20 @@ describe("applyShellStreamEvent", () => {
     expect(next.threads[0]?.title).toBe("Server thread");
   });
 
+  it("refreshes Learn membership for the same registered path on reconnect", () => {
+    const previous = { ...v2ShellSnapshot, projects: [{ ...v2Project, repositoryIdentity }] };
+    const moved = {
+      ...previous,
+      projects: [{ ...v2Project, repositoryIdentity, isLearnProject: true }],
+    };
+    const options = { resolvedRepositoryIdentityRoots: [v2Project.workspaceRoot] };
+    const next = mergeShellSnapshotProjects(previous, moved, options);
+    expect(next.projects[0]?.isLearnProject).toBe(true);
+    expect(
+      mergeShellSnapshotProjects(next, previous, options).projects[0]?.isLearnProject,
+    ).toBeUndefined();
+  });
+
   it("takes identity from a lower-sequence enrichment without reverting live thread state", () => {
     const previous = {
       ...v2ShellSnapshot,

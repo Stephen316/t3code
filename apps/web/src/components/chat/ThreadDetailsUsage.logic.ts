@@ -17,6 +17,17 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
+// The legacy list contains only groups the user explicitly collapsed.
+export function collapsedLimitGroups(
+  saved: readonly string[] | Readonly<Record<string, boolean>>,
+): Readonly<Record<string, boolean>> {
+  return isLegacyGroupList(saved) ? Object.fromEntries(saved.map((key) => [key, true])) : saved;
+}
+
+function isLegacyGroupList(value: unknown): value is readonly string[] {
+  return Array.isArray(value);
+}
+
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
   | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
