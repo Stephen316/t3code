@@ -396,7 +396,9 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       )}
       data-sidebar-control=""
     >
-      {showSidebar ? (
+      {/* Shown only to bring a collapsed sidebar back; the open sidebar's title bar keeps
+          just the app menu, and drag or the shortcut collapses it. */}
+      {showSidebar && !isSidebarVisible ? (
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
@@ -484,7 +486,7 @@ export function AppSidebarLayout({
       >
         {showSidebar ? (
           <>
-            <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
+            <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
               collapsible="offcanvas"
