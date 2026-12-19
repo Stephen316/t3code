@@ -12,6 +12,8 @@ export const OrchestrationProjectShell = Schema.Struct({
   // repository name, so grouped labels need this to tell a chosen name apart.
   hasCustomTitle: Schema.optional(Schema.Boolean),
   workspaceRoot: TrimmedNonEmptyString,
+  // A registered alias can point into the Learn folder. Keep the original root for tools.
+  isLearnProject: Schema.optional(Schema.Boolean),
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   defaultModelSelection: Schema.NullOr(ModelSelection),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),

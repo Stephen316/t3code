@@ -200,6 +200,7 @@ describe("compact shell wire codec", () => {
         makeProjectShell(projectB, {
           title: "Beta",
           workspaceRoot: "/Users/dev/workspaces/beta-project",
+          isLearnProject: true,
           defaultModelSelection: { instanceId: codexInstance, model: "gpt-5.4-codex" },
           updatedAt: "2026-10-02T00:00:00.000Z",
         }),

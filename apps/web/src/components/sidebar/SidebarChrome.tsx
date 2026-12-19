@@ -83,15 +83,8 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
         <div className="flex shrink-0 items-center gap-1">
-          <SidebarBrand onBackdrop={backdropVariant !== null} />
+          <SidebarBrand onBackdrop={backdropVariant !== null} pillLabel={pillLabel} />
         </div>
-        {pillLabel ? (
-          <div className="ml-1 flex h-7 items-center">
-            <Badge data-environment-identification="pill" size="sm" variant="secondary">
-              {pillLabel}
-            </Badge>
-          </div>
-        ) : null}
       </div>
     </div>
   );
@@ -102,6 +95,7 @@ export function SidebarBrandWidthProbe({
 }: {
   onWidthChange: (width: number) => void;
 }) {
+  const workspace = useAppWorkspace();
   const observeWidth = (probe: HTMLDivElement) => {
     return observeResize(probe, ([entry]) => {
       if (entry) onWidthChange(entry.borderBoxSize[0]?.inlineSize ?? probe.offsetWidth);
@@ -114,8 +108,8 @@ export function SidebarBrandWidthProbe({
       className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
       ref={observeWidth}
     >
-      <div className="ml-[var(--workspace-controls-left)] flex gap-1">
-        <SidebarBrandMark onBackdrop={false} />
+      <div className="ml-[var(--workspace-controls-left)] flex gap-1.5 px-2">
+        <SidebarBrandMark onBackdrop={false} workspace={workspace} />
         {/* The workspace menu's chevron. */}
         <div className="w-4" />
       </div>
@@ -123,7 +117,13 @@ export function SidebarBrandWidthProbe({
   );
 }
 
-function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+function SidebarBrand({
+  onBackdrop,
+  pillLabel,
+}: {
+  onBackdrop: boolean;
+  pillLabel: string | null;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
   const workspace = useAppWorkspace();
@@ -162,6 +162,13 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
             </span>
           </MenuRadioItem>
         </MenuRadioGroup>
+        {pillLabel ? (
+          <div className="flex justify-end px-2 py-1">
+            <Badge data-environment-identification="pill" size="sm" variant="secondary">
+              {pillLabel}
+            </Badge>
+          </div>
+        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -169,17 +176,17 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({
   onBackdrop,
-  workspace = "code",
+  workspace,
 }: {
   onBackdrop: boolean;
-  workspace?: AppWorkspace;
+  workspace: AppWorkspace;
 }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+    <span className="inline-flex min-w-0 items-center gap-1 text-sm font-medium tracking-tight">
+      <T3Wordmark aria-label="T3" className="size-auto h-[1cap] shrink-0 mx-0!" />
       <span
         className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
+          "truncate leading-none",
           onBackdrop ? "text-white/70" : "text-muted-foreground",
         )}
       >

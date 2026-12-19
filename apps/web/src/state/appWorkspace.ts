@@ -32,10 +32,10 @@ export function setAppWorkspace(workspace: AppWorkspace): void {
 }
 
 function workspaceOfProject(
-  project: Pick<EnvironmentProject, "workspaceRoot">,
+  project: Pick<EnvironmentProject, "workspaceRoot" | "isLearnProject">,
   homeDirectory: string | undefined,
 ): AppWorkspace {
-  return projectWorkspace(homeDirectory, project.workspaceRoot);
+  return project.isLearnProject ? "learn" : projectWorkspace(homeDirectory, project.workspaceRoot);
 }
 
 /** The projects the active workspace shows, across environments. */

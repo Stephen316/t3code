@@ -1,3 +1,6 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import { EventId, ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -10,6 +13,51 @@ import * as ProjectStore from "./ProjectStore.ts";
 it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)))(
   "ProjectStoreV2",
   (it) => {
+    it.effect(
+      "classifies a moved subject through its parent alias without changing its registered root",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+          const target = `${home}/T3 Learn/College`;
+          yield* fs.makeDirectory(`${target}/Physics`, { recursive: true });
+          yield* fs.symlink(target, `${home}/college`);
+          const workspaceRoot = `${home}/college/Physics`;
+          const projects = yield* ProjectStore.ProjectStoreV2;
+          const projectId = ProjectId.make("moved-subject");
+          const at = "2026-03-24T00:00:00.000Z";
+          yield* projects.apply({
+            aggregateKind: "project",
+            aggregateId: projectId,
+            occurredAt: at,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            sequence: 1,
+            eventId: EventId.make("moved-created"),
+            type: "project.created",
+            payload: {
+              projectId,
+              title: "Physics",
+              workspaceRoot,
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+          const rows = yield* projects
+            .listShells({ projectIds: [projectId] })
+            .pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+          assert.strictEqual(rows[0]?.workspaceRoot, workspaceRoot);
+          assert.strictEqual(rows[0]?.isLearnProject, true);
+          const row = yield* projects
+            .getShell(projectId)
+            .pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+          assert.strictEqual(Option.getOrThrow(row).isLearnProject, true);
+        }).pipe(Effect.provide(NodeFileSystem.layer)),
+    );
     it.effect("keeps pin and archive times and tracked folders across later updates", () =>
       Effect.gen(function* () {
         const projects = yield* ProjectStore.ProjectStoreV2;
