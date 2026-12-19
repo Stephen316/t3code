@@ -98,17 +98,25 @@ it("selects the subfolder workspace rather than the parent, and retains it acros
 });
 
 it("keeps subproject workspaces out of the directory, scoped by environment", () => {
-  const parent = { memberProjectRefs: [{ environmentId: "host", projectId: "parent" }] };
-  const child = { memberProjectRefs: [{ environmentId: "host", projectId: "child" }] };
-  const remote = { memberProjectRefs: [{ environmentId: "remote", projectId: "child" }] };
+  const parent = {
+    projectKey: "parent",
+    memberProjectRefs: [{ environmentId: "host", projectId: "parent" }],
+  };
+  const child = {
+    projectKey: "child",
+    memberProjectRefs: [{ environmentId: "host", projectId: "child" }],
+  };
+  const remote = {
+    projectKey: "remote",
+    memberProjectRefs: [{ environmentId: "remote", projectId: "child" }],
+  };
   const projects = [parent, child, remote];
   const groups = {
     parent: [{ id: "chem", name: "Renamed", threadKeys: [], workspaceProjects: { host: "child" } }],
   };
   expect(filterTopLevelProjects(projects, groups)).toEqual([parent, remote]);
-  expect(filterTopLevelProjects(projects, { destination: groups.parent })).toEqual([
-    parent,
-    remote,
-  ]);
+  expect(filterTopLevelProjects([child], groups)).toEqual([child]);
+  expect(filterTopLevelProjects(projects, { destination: groups.parent })).toEqual(projects);
+  expect(filterTopLevelProjects(projects, { remote: groups.parent })).toEqual([parent, remote]);
   expect(filterTopLevelProjects(projects, {})).toEqual(projects);
 });
