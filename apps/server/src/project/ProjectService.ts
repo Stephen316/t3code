@@ -15,6 +15,11 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import { isWslSharePath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import {
+  isLearnProjectRoot,
+  LEARN_AGENT_INSTRUCTIONS,
+  LEARN_CLAUDE_MD,
+} from "@t3tools/shared/learnWorkspace";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -640,6 +645,32 @@ export const make = Effect.gen(function* () {
           ),
         );
 
+  // A T3 Learn project teaches through the project instructions every provider reads.
+  // Best effort: a project still opens without them, and an existing file is the learner's.
+  const seedLearnInstructions = Effect.fn("ProjectService.seedLearnInstructions")(function* (
+    workspaceRoot: string,
+  ) {
+    const homeDirectory = yield* HostProcess.HomeDirectory;
+    if (!isLearnProjectRoot(homeDirectory, workspaceRoot)) return;
+    for (const [name, content] of [
+      ["AGENTS.md", LEARN_AGENT_INSTRUCTIONS],
+      ["CLAUDE.md", LEARN_CLAUDE_MD],
+    ] as const) {
+      const file = path.join(workspaceRoot, name);
+      const exists = yield* fileSystem.exists(file).pipe(Effect.orElseSucceed(() => true));
+      if (exists) continue;
+      yield* fileSystem
+        .writeFileString(file, content)
+        .pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not seed T3 Learn instructions").pipe(
+              Effect.annotateLogs({ file, cause: String(cause) }),
+            ),
+          ),
+        );
+    }
+  });
+
   const create: ProjectService["Service"]["create"] = Effect.fn("ProjectService.create")(
     function* (input) {
       yield* rejectWslSharePath(input.projectId, input.workspaceRoot);
@@ -649,6 +680,7 @@ export const make = Effect.gen(function* () {
         createIfMissing: input.createWorkspaceRootIfMissing ?? false,
       });
       yield* rejectWorktreeContainer(input.projectId, workspaceRoot);
+      yield* seedLearnInstructions(workspaceRoot);
       const trackedFolders = yield* normalizeTrackedFolders(
         input.projectId,
         workspaceRoot,
