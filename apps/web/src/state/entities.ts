@@ -35,6 +35,7 @@ import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thre
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
+import { workspaceProjectsAtom } from "./appWorkspace";
 import { environmentPresentations } from "./presentation";
 import { environmentServerConfigsAtom } from "./server";
 import {
@@ -106,8 +107,9 @@ export function useEnvironmentThreadRefs(
   );
 }
 
+/** Projects of the active app workspace (T3 Code or T3 Learn); see `appWorkspace.ts`. */
 export function useProjects(): ReadonlyArray<EnvironmentProject> {
-  return useAtomValue(environmentProjects.projectsAtom);
+  return useAtomValue(workspaceProjectsAtom);
 }
 
 /**

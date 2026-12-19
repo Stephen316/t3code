@@ -17,7 +17,7 @@ import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useProjects } from "../state/entities";
-import { environmentProjects } from "../state/projects";
+import { workspaceProjectsAtom } from "../state/appWorkspace";
 import { environmentThreadShells } from "../state/threads";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { useClientSettings } from "./useSettings";
@@ -57,7 +57,7 @@ const projectSortRanksAtomFamily = Atom.family(
       "visible" | "all",
     ];
     return Atom.make((get): ProjectSortRanks => {
-      const projects = get(environmentProjects.projectsAtom);
+      const projects = get(workspaceProjectsAtom);
       const fallbackTimestampByKey = new Map<string, number>();
       const finiteTimestamps = new Set<number>();
       for (const project of projects) {

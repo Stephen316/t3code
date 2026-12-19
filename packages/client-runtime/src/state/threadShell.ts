@@ -468,6 +468,10 @@ export function createEnvironmentThreadShellAtoms(input: {
   ) => Atom.Atom<ReadonlyArray<string> | null>;
   /** The environment's Thread groups setting. While off, its threads read as having no group. */
   readonly threadGroupsEnabledAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
+  /** Projects whose threads display lists leave out, such as another app workspace's; null for none. */
+  readonly hiddenProjectIdsAtom?: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<ReadonlySet<ProjectId> | null>;
 }) {
   // Point reads and aggregate lists share values without keeping an atom alive
   // for every listed thread. Replaced source objects can be collected.
@@ -980,19 +984,38 @@ export function createEnvironmentThreadShellAtoms(input: {
       (environmentId) => ({
         environmentId,
         hiddenTags: get(input.hiddenThreadTagsAtom(environmentId)),
+        hiddenProjects: input.hiddenProjectIdsAtom
+          ? get(input.hiddenProjectIdsAtom(environmentId))
+          : null,
       }),
     );
-    // Read shells only while some environment hides tags, so streaming ticks cost nothing otherwise.
-    if (!environments.some((environment) => environment.hiddenTags !== null)) {
+    // Read shells only while some environment hides threads, so streaming ticks cost nothing otherwise.
+    if (
+      !environments.some(
+        (environment) => environment.hiddenTags !== null || environment.hiddenProjects !== null,
+      )
+    ) {
       previousHiddenThreadKeys = NO_HIDDEN_THREADS;
       return NO_HIDDEN_THREADS;
     }
-    const next = hiddenThreadKeys(
-      environments.map((environment) => ({
-        ...environment,
-        threads: get(environmentThreadsAtom(environment.environmentId)),
-      })),
-    );
+    const withThreads = environments.map((environment) => ({
+      ...environment,
+      threads: get(environmentThreadsAtom(environment.environmentId)),
+    }));
+    // Threads of hidden projects seed the set, so their children follow them as they do tags.
+    const inHiddenProjects = new Set<string>();
+    for (const environment of withThreads) {
+      const hiddenProjects = environment.hiddenProjects;
+      if (hiddenProjects === null || hiddenProjects.size === 0) continue;
+      for (const thread of environment.threads) {
+        if (hiddenProjects.has(thread.projectId)) {
+          inHiddenProjects.add(
+            threadKey({ environmentId: environment.environmentId, threadId: thread.id }),
+          );
+        }
+      }
+    }
+    const next = hiddenThreadKeys(withThreads, inHiddenProjects);
     if (
       next.size === previousHiddenThreadKeys.size &&
       [...next].every((key) => previousHiddenThreadKeys.has(key))
