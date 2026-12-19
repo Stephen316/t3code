@@ -21,6 +21,10 @@ import { useState, type ReactNode } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useEnvironmentProviders } from "../../state/environments";
+import { useServerConfigs } from "../../state/entities";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { providerClients } from "../settings/providerDriverMeta";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
@@ -34,6 +38,8 @@ import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usa
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
+  type UsageParticipants,
+  usageParticipants,
   nextPoolReset,
   poolSources,
   resolveThreadDetailsLimits,
@@ -46,9 +52,7 @@ const PACE_LABEL: Record<LimitPace, string> = {
   under: msg("Under pace"),
 };
 
-export interface ThreadDetailsUsageInput {
-  readonly providerInstanceId: ProviderInstanceId | null;
-  readonly model: string | null;
+export interface ThreadDetailsUsageInput extends UsageParticipants {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
@@ -66,35 +70,55 @@ function openUsageLimits() {
   saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" });
 }
 
-export function ThreadDetailsUsage({
-  environmentId,
-  providerInstanceId,
-  model,
-  providers,
-  sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
+export function ThreadDetailsUsage(
+  input: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId },
+) {
   const gt = useGT();
   const m = useMessages();
+  const configs = useServerConfigs();
+  const providersByEnvironment = useEnvironmentProviders();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
-  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
-
-  const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
-  const notice = limits && limitsNotice(limits, m);
-  const windows =
-    resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []);
-  const rows = [
-    ...windows.map((window) => ({
-      key: `${window.kind}:${window.id}`,
-      window,
-      accountLabel: undefined,
-    })),
-    ...quotas,
-  ];
-  if (!resolved && quotas.length === 0) return null;
-
+  const groups = usageParticipants(input.environmentId, input).flatMap(
+    ({ environmentId, instanceId, models }) => {
+      const local = environmentId === input.environmentId;
+      const providers = local ? input.providers : providersByEnvironment.get(environmentId);
+      if (!providers) return [];
+      const sources = local ? input.sources : (configs.get(environmentId)?.usageLimitSources ?? []);
+      const provider = providers.find((entry) => entry.instanceId === instanceId);
+      if (!provider) return [];
+      const rows = new Map<
+        string,
+        { window: ServerProviderUsageWindow | LimitPoolWindow; accountLabel?: string }
+      >();
+      let needsAccess = false;
+      let notice: string | null = null;
+      for (const model of models) {
+        const resolved = resolveThreadDetailsLimits(instanceId, model, providers, sources, now);
+        if (!resolved) continue;
+        if (resolved.kind === "instance") {
+          if (resolved.limits.needsUsageAccess) needsAccess = true;
+          notice = limitsNotice(resolved.limits, m);
+          if (notice) continue;
+        }
+        const windows = resolved.kind === "pool" ? resolved.windows : resolved.limits.windows;
+        for (const window of windows) {
+          const members =
+            "members" in window ? window.members.map((member) => member.account.key).sort() : null;
+          rows.set(JSON.stringify([window.kind, window.id, members]), { window });
+        }
+      }
+      for (const quota of resolveThreadHttpQuotas(instanceId, sources)) rows.set(quota.key, quota);
+      if (!needsAccess && !notice && !rows.size) return [];
+      const name =
+        provider.displayName?.trim() ||
+        providerClients.get(provider.driver)?.label ||
+        provider.driver;
+      return [{ environmentId, instanceId, provider, providers, name, needsAccess, notice, rows }];
+    },
+  );
+  if (!groups.length) return null;
   return (
     <ThreadDetailsSection
       headingId="thread-details-usage-heading"
@@ -102,33 +126,65 @@ export function ThreadDetailsUsage({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        {limits?.needsUsageAccess && providerInstanceId !== null ? (
-          <UsageAccessRow
-            environmentId={environmentId}
-            instanceId={providerInstanceId}
-            providers={providers}
-          />
-        ) : notice && quotas.length === 0 ? (
-          <UsageRow
-            label={gt({ context: "usage limits row label" })`Limits`}
-            fill={null}
-            tone={null}
-            value={gt`Unavailable`}
-            description={[notice]}
-            tooltip={<span className="text-foreground">{notice}</span>}
-            opensUsage
-          />
-        ) : null}
-        {rows.map(({ key, window, accountLabel }) => (
-          <LimitRow
-            key={key}
-            reading={limitReading(window, now, showUsed)}
-            now={now}
-            accountLabel={accountLabel}
-            showUsed={showUsed}
-          />
-        ))}
+      <div className="flex flex-col divide-y divide-border/50">
+        {groups.map(
+          ({ environmentId, instanceId, provider, providers, name, needsAccess, notice, rows }) => (
+            <div
+              key={JSON.stringify([environmentId, instanceId])}
+              role="group"
+              aria-label={name}
+              className="flex items-center pl-2.5 py-1 first:pt-0 last:pb-0"
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span
+                      tabIndex={0}
+                      className="flex shrink-0 items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      aria-label={name}
+                    />
+                  }
+                >
+                  <ProviderInstanceIcon
+                    driverKind={provider.driver}
+                    displayName={name}
+                    size="compact"
+                    iconClassName="size-4"
+                  />
+                </TooltipTrigger>
+                <TooltipPopup side="left">{name}</TooltipPopup>
+              </Tooltip>
+              <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+                {needsAccess ? (
+                  <UsageAccessRow
+                    environmentId={environmentId}
+                    instanceId={instanceId}
+                    providers={providers}
+                  />
+                ) : notice && !rows.size ? (
+                  <UsageRow
+                    label={gt({ context: "usage limits row label" })`Limits`}
+                    fill={null}
+                    tone={null}
+                    value={gt`Unavailable`}
+                    description={[notice]}
+                    tooltip={<span className="text-foreground">{notice}</span>}
+                    opensUsage
+                  />
+                ) : null}
+                {Array.from(rows, ([key, { window, accountLabel }]) => (
+                  <LimitRow
+                    key={key}
+                    reading={limitReading(window, now, showUsed)}
+                    now={now}
+                    accountLabel={accountLabel}
+                    showUsed={showUsed}
+                  />
+                ))}
+              </div>
+            </div>
+          ),
+        )}
       </div>
     </ThreadDetailsSection>
   );

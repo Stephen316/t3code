@@ -1,4 +1,6 @@
 import {
+  EnvironmentId,
+  ThreadId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
@@ -8,7 +10,11 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { poolSources, resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
+import {
+  usageParticipants,
+  poolSources,
+  resolveThreadDetailsLimits,
+} from "./ThreadDetailsUsage.logic";
 
 const now = Date.parse("2026-10-30T12:00:00.000Z");
 const checkedAt = "2026-10-30T11:59:00.000Z";
@@ -123,5 +129,47 @@ describe("resolveThreadDetailsLimits", () => {
       kind: "pool",
       rows: [{ label: "Session", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
     });
+  });
+});
+
+describe("usageParticipants", () => {
+  const local = EnvironmentId.make("local");
+  const other = ProviderInstanceId.make("codex");
+  const selection = { instanceId: other, model: "astra" };
+  it("keeps the main agent first and combines shared limits from nested agents and handoffs", () => {
+    const groups = usageParticipants(local, {
+      providerInstanceId: instanceId,
+      model: "opus",
+      runs: [{ status: "completed", providerInstanceId: other, modelSelection: selection }],
+      subagents: [
+        { providerInstanceId: other, model: "astra" },
+        { providerInstanceId: instanceId, model: "sonnet" },
+      ],
+      descendants: [{ providerInstanceId: other, modelSelection: selection }],
+    });
+    expect(groups.map((group) => [group.instanceId, [...group.models]])).toEqual([
+      [instanceId, ["opus", "sonnet"]],
+      [other, ["astra"]],
+    ]);
+  });
+  it("keeps remote accounts separate and ignores queued and rolled-back turns", () => {
+    const remote = EnvironmentId.make("remote");
+    const groups = usageParticipants(local, {
+      providerInstanceId: instanceId,
+      model: "opus",
+      runs: [
+        { status: "queued", providerInstanceId: other, modelSelection: selection },
+        { status: "rolled_back", providerInstanceId: other, modelSelection: selection },
+      ],
+      subagents: [
+        {
+          providerInstanceId: instanceId,
+          model: "opus",
+          remoteChild: { environmentId: remote, threadId: ThreadId.make("child"), label: "remote" },
+        },
+      ],
+      descendants: [],
+    });
+    expect(groups.map((group) => group.environmentId)).toEqual([local, remote]);
   });
 });

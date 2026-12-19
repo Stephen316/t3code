@@ -4779,6 +4779,9 @@ export default function ChatView(props: ChatViewProps) {
                   onUpdateProjectScript={updateProjectScriptStable}
                   onDeleteProjectScript={deleteProjectScriptStable}
                   usage={{
+                    runs: serverProjection?.runs ?? [],
+                    subagents: projectedSubagents,
+                    descendants: childSubagentShells,
                     providerInstanceId: activeProviderInstanceId,
                     model: activeUsageModel,
                     providers: providerStatuses,

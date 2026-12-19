@@ -1,6 +1,9 @@
 import {
   EnvironmentId,
   type ProviderInstanceId,
+  type OrchestrationV2Run,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadShell,
   type ServerProvider,
   type ServerProviderUsageLimits,
   type UsageLimitSourceSnapshots,
@@ -16,6 +19,57 @@ import {
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+
+export interface UsageParticipants {
+  readonly providerInstanceId: ProviderInstanceId | null;
+  readonly model: string | null;
+  readonly runs: readonly Pick<
+    OrchestrationV2Run,
+    "status" | "providerInstanceId" | "modelSelection"
+  >[];
+  readonly subagents: readonly Pick<
+    OrchestrationV2Subagent,
+    "providerInstanceId" | "model" | "modelSelection" | "executedModel" | "remoteChild"
+  >[];
+  readonly descendants: readonly Pick<
+    OrchestrationV2ThreadShell,
+    "providerInstanceId" | "modelSelection"
+  >[];
+}
+
+// Keep the selected agent first. A handoff or a delegated task can spend a different
+// allowance, but repeated calls to the same account shouldn't repeat its bars.
+export function usageParticipants(home: EnvironmentId, input: UsageParticipants) {
+  const groups = new Map<
+    string,
+    { environmentId: EnvironmentId; instanceId: ProviderInstanceId; models: Set<string | null> }
+  >();
+  function add(instanceId: ProviderInstanceId | null, model: string | null, environmentId = home) {
+    if (!instanceId) return;
+    const key = JSON.stringify([environmentId, instanceId]);
+    const group = groups.get(key) ?? {
+      environmentId,
+      instanceId,
+      models: new Set<string | null>(),
+    };
+    group.models.add(model);
+    groups.set(key, group);
+  }
+  add(input.providerInstanceId, input.model);
+  for (const run of input.runs) {
+    if (run.status !== "rolled_back" && run.status !== "queued")
+      add(run.providerInstanceId, run.modelSelection.model);
+  }
+  for (const agent of input.subagents) {
+    add(
+      agent.providerInstanceId,
+      agent.executedModel ?? agent.modelSelection?.model ?? agent.model,
+      agent.remoteChild?.environmentId,
+    );
+  }
+  for (const child of input.descendants) add(child.providerInstanceId, child.modelSelection.model);
+  return [...groups.values()];
+}
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }

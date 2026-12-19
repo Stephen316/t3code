@@ -3,6 +3,9 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentId,
   ProjectId,
+  ProviderInstanceId,
+  ProviderDriverKind,
+  type ServerProvider,
   ThreadId,
   type AuthSessionState,
   type ScopedThreadRef,
@@ -182,6 +185,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { ThreadDetailsUsage } from "./ThreadDetailsUsage";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 
 const threadRef: ScopedThreadRef = {
@@ -339,7 +343,16 @@ function Panel({
         onAddProjectScript={scriptResult}
         onUpdateProjectScript={scriptResult}
         onDeleteProjectScript={scriptResult}
-        usage={{} as never}
+        usage={{
+          providerInstanceId: null,
+          model: null,
+          providers: [],
+          sources: [],
+          contextWindow: null,
+          runs: [],
+          subagents: [],
+          descendants: [],
+        }}
         taskList={null}
       />
     </ChatCanvasContext>
@@ -441,4 +454,57 @@ it("lists a linked issue when the project root is not a repository", async () =>
   await expect
     .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))
     .toBeInTheDocument();
+});
+
+it("shows one compact group per provider for a Claude thread with two Codex agents", async () => {
+  const checkedAt = "2026-10-30T11:59:00.000Z";
+  const provider = (driver: string, displayName: string, usedPercent: number): ServerProvider => ({
+    instanceId: ProviderInstanceId.make(driver),
+    driver: ProviderDriverKind.make(driver),
+    displayName,
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt,
+    models: [],
+    slashCommands: [],
+    skills: [],
+    usageLimits: {
+      checkedAt,
+      windows: [
+        {
+          id: "session",
+          kind: "session",
+          label: "Session",
+          usedPercent,
+          windowDurationMins: 300,
+        },
+      ],
+    },
+  });
+  const main = provider("claudeAgent", "Claude", 40);
+  const child = provider("codex", "Codex", 25);
+  const agent = { providerInstanceId: child.instanceId, model: "astra" };
+  await using _screen = await render(
+    <ThreadDetailsUsage
+      environmentId={threadRef.environmentId}
+      providerInstanceId={main.instanceId}
+      model="opus"
+      providers={[main, child]}
+      sources={[]}
+      runs={[]}
+      subagents={[agent, agent]}
+      descendants={[]}
+    />,
+  );
+  for (const [name, value] of [
+    ["Claude", "40%"],
+    ["Codex", "25%"],
+  ] as const) {
+    const group = page.getByRole("group", { name, exact: true });
+    await expect.element(group.getByRole("link")).toHaveTextContent(`Session${value}`);
+    expect(group.element().querySelector("svg")).not.toBeNull();
+  }
 });
