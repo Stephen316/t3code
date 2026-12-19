@@ -17,17 +17,6 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
-// The legacy list contains only groups the user explicitly collapsed.
-export function collapsedLimitGroups(
-  saved: readonly string[] | Readonly<Record<string, boolean>>,
-): Readonly<Record<string, boolean>> {
-  return isLegacyGroupList(saved) ? Object.fromEntries(saved.map((key) => [key, true])) : saved;
-}
-
-function isLegacyGroupList(value: unknown): value is readonly string[] {
-  return Array.isArray(value);
-}
-
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
   | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
@@ -129,7 +118,7 @@ function hubPool(
   return pools.length > 0 ? { kind: "pool", windows: pools.flatMap(displayLimitWindows) } : null;
 }
 
-export function poolSources(window: Pick<LimitPoolWindow, "members">) {
+export function poolSources(window: LimitPoolWindow) {
   const hubs = window.members.flatMap(({ account }) =>
     account.environments.length === 0 && account.sourceLabel ? [account.sourceLabel] : [],
   );

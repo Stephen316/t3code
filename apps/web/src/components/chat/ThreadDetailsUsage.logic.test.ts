@@ -8,11 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  collapsedLimitGroups,
-  poolSources,
-  resolveThreadDetailsLimits,
-} from "./ThreadDetailsUsage.logic";
+import { poolSources, resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
 
 const now = Date.parse("2026-10-30T12:00:00.000Z");
 const checkedAt = "2026-10-30T11:59:00.000Z";
@@ -127,17 +123,5 @@ describe("resolveThreadDetailsLimits", () => {
       kind: "pool",
       rows: [{ label: "Session", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
     });
-  });
-});
-
-describe("collapsedLimitGroups", () => {
-  it("only hides explicitly collapsed groups", () => {
-    expect(collapsedLimitGroups({}).codex).toBeFalsy();
-    expect(collapsedLimitGroups({ codex: true }).codex).toBe(true);
-    expect(collapsedLimitGroups({ codex: false }).codex).toBe(false);
-  });
-
-  it("retains legacy collapsed groups without hiding new providers", () => {
-    expect(collapsedLimitGroups(["codex"])).toEqual({ codex: true });
   });
 });
