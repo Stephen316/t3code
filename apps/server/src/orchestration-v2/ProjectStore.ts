@@ -1,3 +1,7 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 import {
   type ApplicationProjectEvent,
   IsoDateTime,
@@ -321,13 +325,28 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const fs = yield* FileSystem.FileSystem.pipe(Effect.provide(NodeFileSystem.layer));
+  const projectShell = Effect.fn("ProjectStoreV2.projectShell")(function* (row: ProjectRow) {
+    const home = yield* HostProcess.HomeDirectory;
+    const shell = toShell(row);
+    // A folder may have moved since registration. Resolve aliases for display only.
+    const inLearn =
+      isLearnProjectRoot(home, row.workspaceRoot) ||
+      (yield* fs.realPath(row.workspaceRoot).pipe(
+        Effect.map((root) => isLearnProjectRoot(home, root)),
+        Effect.orElseSucceed(() => false),
+      ));
+    return inLearn ? { ...shell, isLearnProject: true } : shell;
+  });
+
   return ProjectStoreV2.of({
     apply,
     get,
     list,
     findActiveByWorkspaceRoot,
-    getShell: Effect.fn("ProjectStoreV2.getShell")(function (projectId) {
-      return get(projectId).pipe(Effect.map(Option.map(toShell)));
+    getShell: Effect.fn("ProjectStoreV2.getShell")(function* (projectId) {
+      const row = yield* get(projectId);
+      return Option.isSome(row) ? Option.some(yield* projectShell(row.value)) : Option.none();
     }),
     listShells: Effect.fn("ProjectStoreV2.listShells")(function (options) {
       return list({
@@ -335,7 +354,7 @@ export const make = Effect.gen(function* () {
         ...(options?.workspaceRoots === undefined
           ? {}
           : { workspaceRoots: options.workspaceRoots }),
-      }).pipe(Effect.map((rows) => rows.map(toShell)));
+      }).pipe(Effect.flatMap((rows) => Effect.forEach(rows, projectShell, { concurrency: 16 })));
     }),
   });
 });

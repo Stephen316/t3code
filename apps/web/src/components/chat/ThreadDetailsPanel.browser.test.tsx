@@ -3,23 +3,30 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentId,
   ProjectId,
+  ProviderInstanceId,
+  ProviderDriverKind,
+  type ServerProvider,
   ThreadId,
   type AuthSessionState,
   type ScopedThreadRef,
+  ThreadIssueLink,
   type ThreadPullRequestLink,
   type VcsRef,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
 const state = vi.hoisted(() => ({
   workspaceRoot: "",
   folder: "",
   pullRequests: [] as unknown[],
+  issues: [] as unknown[],
   configLoaded: true,
   hasServerThread: true,
   statusAtom: null as unknown,
@@ -79,6 +86,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
           branch: null,
           runtime: null,
           pullRequests: state.pullRequests,
+          issues: state.issues,
         };
   return {
     ...(await importOriginal()),
@@ -95,6 +103,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
     useProjects: (() => []) as never,
     useQuietThreadShell: threadShell as never,
     readThreadShell: threadShell as never,
+    useThreadIssueLinks: (() => state.issues) as never,
     useServerConfigs: (() =>
       new Map(
         state.configLoaded
@@ -176,6 +185,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { ThreadDetailsUsage } from "./ThreadDetailsUsage";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 
 const threadRef: ScopedThreadRef = {
@@ -189,15 +199,18 @@ function setup(input: {
   workspaceRoot: string;
   folder: string;
   pullRequests?: ThreadPullRequestLink[];
+  issues?: ThreadIssueLink[];
   configLoaded?: boolean;
   hasServerThread?: boolean;
   repo?: { currentBranch: string; refs: readonly VcsRef[] };
+  workingTree?: { insertions: number; deletions: number };
   draftId?: DraftId;
 }) {
   state.configLoaded = input.configLoaded ?? true;
   state.workspaceRoot = input.workspaceRoot;
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
+  state.issues = input.issues ?? [];
   state.hasServerThread = input.hasServerThread ?? true;
   state.statusAtom = input.repo
     ? Atom.make(
@@ -206,8 +219,13 @@ function setup(input: {
           hasPrimaryRemote: true,
           isDefaultRef: false,
           refName: input.repo.currentBranch,
-          hasWorkingTreeChanges: false,
-          workingTree: { rootPath: input.workspaceRoot, files: [], insertions: 0, deletions: 0 },
+          hasWorkingTreeChanges: input.workingTree !== undefined,
+          workingTree: {
+            rootPath: input.workspaceRoot,
+            files: [],
+            insertions: input.workingTree?.insertions ?? 0,
+            deletions: input.workingTree?.deletions ?? 0,
+          },
           hasUpstream: false,
           aheadCount: 0,
           behindCount: 0,
@@ -325,7 +343,16 @@ function Panel({
         onAddProjectScript={scriptResult}
         onUpdateProjectScript={scriptResult}
         onDeleteProjectScript={scriptResult}
-        usage={{} as never}
+        usage={{
+          providerInstanceId: null,
+          model: null,
+          providers: [],
+          sources: [],
+          contextWindow: null,
+          runs: [],
+          subagents: [],
+          descendants: [],
+        }}
         taskList={null}
       />
     </ChatCanvasContext>
@@ -383,4 +410,101 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     worktreePath: null,
     envMode: "worktree",
   });
+});
+
+it("names the Changes row's line counts in words for screen readers", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    repo: {
+      currentBranch: "feature",
+      refs: [{ name: "feature", current: true, isDefault: false, worktreePath: "/work/repo" }],
+    },
+    workingTree: { insertions: 84, deletions: 2 },
+  });
+
+  await using _screen = await render(<Panel fixture={fixture} isGitRepo />);
+
+  const changes = page.getByRole("button", { name: /^Changes/ });
+  await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("lists a linked issue when the project root is not a repository", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/plain",
+    folder: "/work/plain",
+    issues: [
+      decodeIssueLink({
+        tracker: "jira",
+        host: "example.atlassian.net",
+        scope: "PROJ",
+        key: "PROJ-7",
+        projectId: "project",
+        url: "https://example.atlassian.net/browse/PROJ-7",
+        source: "agent",
+        linkedAt: "2026-12-10T00:00:00.000Z",
+        displayKey: "PROJ-7",
+        title: "Linked from a plain folder",
+      }),
+    ],
+  });
+
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect
+    .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))
+    .toBeInTheDocument();
+});
+
+it("shows one compact group per provider for a Claude thread with two Codex agents", async () => {
+  const checkedAt = "2026-10-30T11:59:00.000Z";
+  const provider = (driver: string, displayName: string, usedPercent: number): ServerProvider => ({
+    instanceId: ProviderInstanceId.make(driver),
+    driver: ProviderDriverKind.make(driver),
+    displayName,
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt,
+    models: [],
+    slashCommands: [],
+    skills: [],
+    usageLimits: {
+      checkedAt,
+      windows: [
+        {
+          id: "session",
+          kind: "session",
+          label: "Session",
+          usedPercent,
+          windowDurationMins: 300,
+        },
+      ],
+    },
+  });
+  const main = provider("claudeAgent", "Claude", 40);
+  const child = provider("codex", "Codex", 25);
+  const agent = { providerInstanceId: child.instanceId, model: "astra" };
+  await using _screen = await render(
+    <ThreadDetailsUsage
+      environmentId={threadRef.environmentId}
+      providerInstanceId={main.instanceId}
+      model="opus"
+      providers={[main, child]}
+      sources={[]}
+      runs={[]}
+      subagents={[agent, agent]}
+      descendants={[]}
+    />,
+  );
+  for (const [name, value] of [
+    ["Claude", "40%"],
+    ["Codex", "25%"],
+  ] as const) {
+    const group = page.getByRole("group", { name, exact: true });
+    await expect.element(group.getByRole("link")).toHaveTextContent(`Session${value}`);
+    expect(group.element().querySelector("svg")).not.toBeNull();
+  }
 });

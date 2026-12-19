@@ -8,7 +8,9 @@ import * as DesktopConfig from "./DesktopConfig.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { resolveUserDataPath } from "./DesktopUserData.ts";
 
-vi.mock("./DesktopBuildProfile.ts", () => ({ desktopBuildProfile: "custom" }));
+// Set the same build-time constant that Vite injects into a packaged desktop.
+vi.hoisted(() => vi.stubGlobal("__T3CODE_BUILD_PROFILE__", "custom"));
+vi.unstubAllGlobals();
 
 it.effect("isolates backend and Electron data and refuses upstream updates", () =>
   Effect.gen(function* () {

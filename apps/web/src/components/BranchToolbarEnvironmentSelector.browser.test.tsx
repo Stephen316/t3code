@@ -159,3 +159,47 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
   await trigger.click();
   await expect.poll(optionLabels).toEqual(["Studio", "This machine", "VPS"]);
 });
+
+it("can wake a selected offline machine from the same menu that switches machines", async () => {
+  const change = vi.fn();
+  await using screen = await render(
+    <BranchToolbarEnvironmentSelector
+      envLocked={false}
+      environmentId={STUDIO}
+      availableEnvironments={[
+        {
+          environmentId: STUDIO,
+          projectId: null,
+          label: "Studio",
+          machine: "desktop",
+          isPrimary: false,
+          connected: false,
+        },
+        {
+          environmentId: PRIMARY,
+          projectId: null,
+          label: "Laptop",
+          machine: "laptop",
+          isPrimary: true,
+          connected: true,
+        },
+      ]}
+      onEnvironmentChange={change}
+    />,
+    // This menu has no navigation.
+    { router: false },
+  );
+  const picker = screen.getByRole("combobox", { name: "Run on" });
+  await picker.click();
+  const studio = page.getByRole("option", { name: /Studio/ });
+  await expect.element(studio.getByText("Offline")).toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: /Laptop/ }).getByText("Online"))
+    .toBeVisible();
+  await studio.click();
+  expect(change).toHaveBeenCalledExactlyOnceWith(STUDIO);
+  change.mockClear();
+  await picker.click();
+  await page.getByRole("option", { name: /Laptop/ }).click();
+  expect(change).toHaveBeenCalledExactlyOnceWith(PRIMARY);
+});

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import type { AcpAdapterV2ExtensionContext } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterExtensionContext } from "@t3tools/provider-acp/server/adapter";
 import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel";
 
 import {
@@ -10,7 +10,7 @@ import {
   makeHopliteSubagentRouting,
 } from "./hopliteAcp.ts";
 
-type Finished = Parameters<AcpAdapterV2ExtensionContext["finishSubagent"]>[0];
+type Finished = Parameters<AcpAdapterExtensionContext["finishSubagent"]>[0];
 
 function harness() {
   const routing = makeHopliteSubagentRouting();
@@ -25,7 +25,7 @@ function harness() {
       },
     },
     finishSubagent: (notice: Finished) => Effect.sync(() => void finished.push(notice)),
-  } as unknown as AcpAdapterV2ExtensionContext;
+  } as unknown as AcpAdapterExtensionContext;
   const send = (subagents: ReadonlyArray<Record<string, unknown>>) =>
     Effect.gen(function* () {
       assert.isDefined(handler);

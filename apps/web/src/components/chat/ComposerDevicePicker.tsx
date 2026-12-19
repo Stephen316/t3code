@@ -1,19 +1,32 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import type { EnvironmentOption } from "../BranchToolbar.logic";
-import { useEnvironments } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ComposerControl } from "./ComposerControl";
 import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+export function DeviceConnectionStatus({
+  environment,
+}: {
+  readonly environment: EnvironmentOption;
+}) {
+  const gt = useGT();
+  if (environment.connected === undefined) return null;
+  return (
+    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+      {environment.connected ? gt`Online` : gt`Offline`}
+    </span>
+  );
+}
+
+// A single-machine draft has no Run on menu, but still needs a way to wake that device.
 export function ComposerDevicePicker(props: {
   readonly environmentId: EnvironmentId;
   readonly environments: ReadonlyArray<EnvironmentOption>;
   readonly onSelect: (environmentId: EnvironmentId) => void;
 }) {
   const gt = useGT();
-  const { environments } = useEnvironments();
   const active = props.environments.find(
     (environment) => environment.environmentId === props.environmentId,
   );
@@ -35,13 +48,7 @@ export function ComposerDevicePicker(props: {
           >
             <EnvironmentMachineIcon kind={environment.machine} className="size-3.5" />
             <span>{environment.label}</span>
-            <span className="ml-auto text-xs text-muted-foreground">
-              {environments.find(
-                (candidate) => candidate.environmentId === environment.environmentId,
-              )?.connection.phase === "connected"
-                ? gt`Online`
-                : gt`Offline`}
-            </span>
+            <DeviceConnectionStatus environment={environment} />
           </MenuItem>
         ))}
       </MenuPopup>
