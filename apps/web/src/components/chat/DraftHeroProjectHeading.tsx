@@ -1,3 +1,4 @@
+import { useAppWorkspace } from "../../state/appWorkspace";
 import { useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -13,11 +14,14 @@ export function DraftHeroProjectHeading({
   projectName: string;
 }) {
   const gt = useGT();
+  const learn = useAppWorkspace() === "learn";
   // One sentence for translators; the layout places the project picker at the placeholder.
   // The flex gap stands in for the space before it; the suffix keeps its own leading space.
-  const [before = "", after = ""] = gt`What should we build in ${{ project: PROJECT_SLOT }}?`.split(
-    PROJECT_SLOT,
-  );
+  const [before = "", after = ""] = (
+    learn
+      ? gt`What would you like to learn in ${{ project: PROJECT_SLOT }}?`
+      : gt`What should we build in ${{ project: PROJECT_SLOT }}?`
+  ).split(PROJECT_SLOT);
   const buildIn = before.trim();
   const buildInSuffix = after.trimEnd();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,7 +64,7 @@ export function DraftHeroProjectHeading({
       <h1 className="flex w-full flex-col items-center justify-center gap-2 text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl lg:group-data-[inline=true]/draft-hero:flex-row">
         <span className="max-w-full lg:group-data-[inline=true]/draft-hero:shrink-0 [@media(max-height:28rem)]:sr-only">
           <span className="lg:group-data-[inline=true]/draft-hero:hidden">
-            {gt`What should we build?`}
+            {learn ? gt`What would you like to learn?` : gt`What should we build?`}
           </span>
           <span className="hidden lg:group-data-[inline=true]/draft-hero:inline">{buildIn}</span>
         </span>

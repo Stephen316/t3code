@@ -22,3 +22,26 @@ describe("projectWorkspace", () => {
     expect(projectWorkspace("C:\\Users\\Ada", "c:\\users\\ada\\t3 learn\\topic")).toBe("learn");
   });
 });
+
+import { ComposerContextId } from "@t3tools/contracts";
+import { projectComposerContextForProvider } from "./composerContextReferences.ts";
+it("only adds coaching to explicit Learn messages with a known mode", () => {
+  const project = (payload: string, text = "energy") =>
+    projectComposerContextForProvider({
+      text,
+      records: [
+        {
+          version: 1,
+          contextId: ComposerContextId.make("t3-learn"),
+          kind: "t3-learn",
+          label: "T3 Learn",
+          payload,
+        },
+      ],
+    });
+  for (const mode of ["teach", "practice", "review"])
+    expect(project(mode)).toContain("T3 Learn (" + mode + ")");
+  expect(project("bad")).toBe("energy");
+  expect(project("practice", "/help")).toBe("/help");
+  expect(projectComposerContextForProvider({ text: "energy", records: [] })).toBe("energy");
+});

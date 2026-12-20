@@ -1599,7 +1599,7 @@ describe("sidebar thread project name", () => {
 });
 
 describe("sidebar project directory", () => {
-  it("opens a local subject in Learn without replacing normal project navigation", async () => {
+  it("uses the same project navigation in Code and Learn", async () => {
     const subject = project("Physics");
     const openLearnSession = vi.fn(async () => true);
     using _bridge = stubGlobal("desktopBridge", {
@@ -1639,11 +1639,10 @@ describe("sidebar project directory", () => {
     await expect.element(lessons).not.toBeInTheDocument();
     try {
       await act(async () => setAppWorkspace("learn"));
-      await lessons.click();
-      expect(openLearnSession).toHaveBeenCalledWith(subject.workspaceRoot);
-      expect(onSelect).not.toHaveBeenCalled();
+      await expect.element(lessons).not.toBeInTheDocument();
       await screen.getByRole("button", { name: "Physics", exact: true }).click();
       expect(onSelect).toHaveBeenCalledOnce();
+      expect(openLearnSession).not.toHaveBeenCalledWith(subject.workspaceRoot);
     } finally {
       await act(async () => setAppWorkspace("code"));
     }

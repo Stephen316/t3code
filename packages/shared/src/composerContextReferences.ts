@@ -1,3 +1,4 @@
+import { lessonInstructions } from "./learnWorkspace.ts";
 import {
   COMPOSER_CONTEXT_LABEL_MAX_CHARS,
   ComposerContextId,
@@ -481,6 +482,18 @@ function formatEnvelopeEntry(
 }
 
 export function projectComposerContextForProvider(input: {
+  text: string;
+  records: ReadonlyArray<ComposerContextRecord>;
+}): string {
+  const body = projectMessageBody(input);
+  const study = input.records.find((record) => record.kind === "t3-learn" && "payload" in record);
+  if (!study || !("payload" in study) || input.text.trimStart().startsWith("/")) return body;
+  const mode = study.payload;
+  if (mode !== "teach" && mode !== "practice" && mode !== "review") return body;
+  return body + "\n\n" + lessonInstructions(mode);
+}
+
+function projectMessageBody(input: {
   text: string;
   records: ReadonlyArray<ComposerContextRecord>;
 }): string {

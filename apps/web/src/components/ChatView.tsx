@@ -1,3 +1,5 @@
+import { workspaceOfProject } from "../state/appWorkspace";
+import { LearnControls } from "./chat/LearnControls";
 import { useThreadDetailsWidth } from "./chat/useThreadDetailsWidth";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -4385,6 +4387,23 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {activeProject &&
+                    workspaceOfProject(activeProject, serverConfig?.homeDirectory) === "learn" &&
+                    activeThreadKey &&
+                    gitCwd ? (
+                      <LearnControls
+                        key={activeThreadKey}
+                        thread={activeThreadKey}
+                        environmentId={activeThread.environmentId}
+                        cwd={gitCwd}
+                        status={activeLatestRun?.status}
+                        insert={(text) =>
+                          composerRef.current?.insertTextAtEnd(text, {
+                            ensureLeadingBoundary: true,
+                          })
+                        }
+                      />
+                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
