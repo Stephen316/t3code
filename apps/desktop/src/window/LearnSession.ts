@@ -7,20 +7,31 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 
-const sessions = new Map<Electron.BrowserWindow, AbortController>();
+interface LessonSession {
+  controller: AbortController;
+  bounds: Electron.Rectangle;
+  resize?: () => void;
+}
+const sessions = new Map<Electron.BrowserWindow, LessonSession>();
 
 export async function openLesson(
   win: Electron.BrowserWindow,
   root: string,
   palette: Readonly<Record<string, string>>,
+  bounds?: Electron.Rectangle,
 ) {
   if (!root) {
-    sessions.get(win)?.abort();
+    const current = sessions.get(win);
+    if (current && bounds) {
+      current.bounds = bounds;
+      current.resize?.();
+    } else if (!bounds) current?.controller.abort();
     return true;
   }
-  if (sessions.has(win)) return false;
+  if (!bounds || sessions.has(win)) return false;
   const controller = new AbortController();
-  sessions.set(win, controller);
+  const layout: LessonSession = { controller, bounds };
+  sessions.set(win, layout);
   const close = () => controller.abort();
   win.once("closed", close);
   win.webContents.once("did-start-loading", close);
@@ -31,7 +42,7 @@ export async function openLesson(
       return false;
     const runtime = NodePath.join(process.resourcesPath, "learn-harness");
     await NodeFSP.access(NodePath.join(runtime, "server.js"));
-    return await startLesson(win, subject, runtime, palette, controller.signal);
+    return await startLesson(win, subject, runtime, palette, layout);
   } finally {
     win.off("closed", close);
     if (!win.isDestroyed()) win.webContents.off("did-start-loading", close);
@@ -44,8 +55,9 @@ async function startLesson(
   subject: string,
   runtime: string,
   palette: Readonly<Record<string, string>>,
-  signal: AbortSignal,
+  layout: LessonSession,
 ) {
+  const signal = layout.controller.signal;
   const key = NodeCrypto.createHash("sha256").update(subject).digest("hex");
   const folder = NodePath.join(Electron.app.getPath("userData"), "learn", key);
   await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
@@ -91,9 +103,18 @@ async function startLesson(
   const resize = () => {
     if (win.isDestroyed()) return;
     const { width, height } = win.getContentBounds();
-    const y = Math.round(44 * win.webContents.getZoomFactor());
-    view.setBounds({ x: 0, y, width, height: Math.max(0, height - y) });
+    const scale = win.webContents.getZoomFactor();
+    const rect = layout.bounds;
+    const x = Math.min(width, Math.max(0, Math.round(rect.x * scale)));
+    const y = Math.min(height, Math.max(0, Math.round(rect.y * scale)));
+    view.setBounds({
+      x,
+      y,
+      width: Math.max(0, Math.min(width, Math.round((rect.x + rect.width) * scale)) - x),
+      height: Math.max(0, Math.min(height, Math.round((rect.y + rect.height) * scale)) - y),
+    });
   };
+  layout.resize = resize;
   const close = () => {
     if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
   };

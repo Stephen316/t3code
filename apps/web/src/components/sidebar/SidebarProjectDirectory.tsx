@@ -33,7 +33,6 @@ export function SidebarProjectDirectory({
   const gt = useGT();
   const learn = useAppWorkspace() === "learn";
   const openLesson = learn ? window.desktopBridge?.openLearnSession : undefined;
-  const [opening, setOpening] = useState<string | null>(null);
   const { byProject } = useSidebarSubprojects();
   const threads = useQuietThreadShells();
   const hidden = useHiddenThreadKeys();
@@ -113,12 +112,9 @@ export function SidebarProjectDirectory({
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={opening !== null}
                   aria-label={gt`Open lessons for ${{ subject: project.displayName }}`}
                   onClick={async () => {
-                    setOpening(project.projectKey);
                     const opened = await openLesson(project.workspaceRoot).catch(() => false);
-                    setOpening(null);
                     if (!opened) {
                       toastManager.add({
                         type: "error",
@@ -128,7 +124,7 @@ export function SidebarProjectDirectory({
                     }
                   }}
                 >
-                  {opening === project.projectKey ? gt`Opening…` : gt`Lessons`}
+                  {gt`Lessons`}
                 </Button>
               ) : null}
             </li>

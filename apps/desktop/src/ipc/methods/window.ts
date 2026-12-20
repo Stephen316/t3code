@@ -445,9 +445,20 @@ export const openLearnSession = DesktopIpc.makeIpcMethod({
   payload: Schema.Struct({
     root: Schema.String,
     palette: Schema.Record(Schema.String, Schema.String),
+    bounds: Schema.optional(
+      Schema.Struct({
+        x: Schema.Finite,
+        y: Schema.Finite,
+        width: Schema.Finite,
+        height: Schema.Finite,
+      }),
+    ),
   }),
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* ({ root, palette }, event) {
+  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* (
+    { root, palette, bounds },
+    event,
+  ) {
     if (!event) return false;
     const main = yield* (yield* ElectronWindow.ElectronWindow).main;
     if (
@@ -460,7 +471,7 @@ export const openLearnSession = DesktopIpc.makeIpcMethod({
     return yield* Effect.promise(async () => {
       try {
         const { openLesson } = await import("../../window/LearnSession.ts");
-        return await openLesson(owner, root, palette);
+        return await openLesson(owner, root, palette, bounds);
       } catch {
         return false;
       }

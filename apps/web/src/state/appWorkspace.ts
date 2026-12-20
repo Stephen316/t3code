@@ -27,6 +27,7 @@ export function useAppWorkspace(): AppWorkspace {
 }
 
 export function setAppWorkspace(workspace: AppWorkspace): void {
+  if (workspace === "code") void window.desktopBridge?.openLearnSession?.("");
   writeLocalStorageValue(APP_WORKSPACE_KEY, workspace, "code", AppWorkspaceSchema);
   appAtomRegistry.set(appWorkspaceAtom, workspace);
 }
