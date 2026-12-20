@@ -442,14 +442,25 @@ export const showContextMenu = DesktopIpc.makeIpcMethod({
 
 export const openLearnSession = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.OPEN_LEARN_SESSION,
-  payload: Schema.String,
+  payload: Schema.Struct({
+    root: Schema.String,
+    palette: Schema.Record(Schema.String, Schema.String),
+  }),
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* (root) {
+  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* ({ root, palette }, event) {
+    if (!event) return false;
+    const main = yield* (yield* ElectronWindow.ElectronWindow).main;
+    if (
+      Option.isNone(main) ||
+      main.value.webContents.id !== event.sender.id ||
+      event.senderFrame !== main.value.webContents.mainFrame
+    )
+      return false;
+    const owner = main.value;
     return yield* Effect.promise(async () => {
       try {
         const { openLesson } = await import("../../window/LearnSession.ts");
-        await openLesson(root);
-        return true;
+        return await openLesson(owner, root, palette);
       } catch {
         return false;
       }

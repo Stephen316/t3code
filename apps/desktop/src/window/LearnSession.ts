@@ -7,54 +7,60 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 
-const sessions = new Map<string, Promise<Electron.BrowserWindow>>();
+const sessions = new Map<Electron.BrowserWindow, AbortController>();
 
-export async function openLesson(root: string) {
-  const subject = await NodeFSP.realpath(root);
-  const home = await NodeFSP.realpath(NodeOS.homedir());
-  if (!isLearnProjectRoot(home, subject) || !(await NodeFSP.stat(subject)).isDirectory()) {
-    throw new Error("Invalid Learn subject");
+export async function openLesson(
+  win: Electron.BrowserWindow,
+  root: string,
+  palette: Readonly<Record<string, string>>,
+) {
+  if (!root) {
+    sessions.get(win)?.abort();
+    return true;
   }
-  let pending = sessions.get(subject);
-  if (!pending) {
-    pending = startLesson(subject);
-    sessions.set(subject, pending);
-  }
+  if (sessions.has(win)) return false;
+  const controller = new AbortController();
+  sessions.set(win, controller);
+  const close = () => controller.abort();
+  win.once("closed", close);
+  win.webContents.once("did-start-loading", close);
   try {
-    const win = await pending;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  } catch (error) {
-    if (sessions.get(subject) === pending) sessions.delete(subject);
-    throw error;
+    const subject = await NodeFSP.realpath(root);
+    const home = await NodeFSP.realpath(NodeOS.homedir());
+    if (!isLearnProjectRoot(home, subject) || !(await NodeFSP.stat(subject)).isDirectory())
+      return false;
+    const runtime = NodePath.join(process.resourcesPath, "learn-harness");
+    await NodeFSP.access(NodePath.join(runtime, "server.js"));
+    return await startLesson(win, subject, runtime, palette, controller.signal);
+  } finally {
+    win.off("closed", close);
+    if (!win.isDestroyed()) win.webContents.off("did-start-loading", close);
+    sessions.delete(win);
   }
 }
 
-async function startLesson(subject: string) {
-  const runtime = NodePath.join(process.resourcesPath, "learn-harness");
-  await NodeFSP.access(NodePath.join(runtime, "server.js"));
+async function startLesson(
+  win: Electron.BrowserWindow,
+  subject: string,
+  runtime: string,
+  palette: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+) {
   const key = NodeCrypto.createHash("sha256").update(subject).digest("hex");
   const folder = NodePath.join(Electron.app.getPath("userData"), "learn", key);
   await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
   const secret = NodeCrypto.randomBytes(32).toString("hex");
-  const win = new Electron.BrowserWindow({
-    show: false,
-    width: 1150,
-    height: 800,
-    minWidth: 640,
-    minHeight: 480,
-    title: "T3 Learn · " + NodePath.basename(subject),
-    backgroundColor: "#191919",
+  if (signal.aborted) return true;
+  const view = new Electron.WebContentsView({
     webPreferences: {
       preload: NodePath.join(runtime, "t3-lesson-preload.cjs"),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      partition: "learn-" + key,
+      partition: "learn-" + key + "-" + win.id,
     },
   });
-  const contents = win.webContents;
+  const contents = view.webContents;
   const session = contents.session;
   const child = NodeChildProcess.spawn(
     process.execPath,
@@ -82,12 +88,19 @@ async function startLesson(subject: string) {
       },
     },
   );
-  win.once("closed", () => {
-    sessions.delete(subject);
-    session.webRequest.onBeforeSendHeaders(null);
+  const resize = () => {
+    if (win.isDestroyed()) return;
+    const { width, height } = win.getContentBounds();
+    const y = Math.round(44 * win.webContents.getZoomFactor());
+    view.setBounds({ x: 0, y, width, height: Math.max(0, height - y) });
+  };
+  const close = () => {
+    if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
+  };
+  signal.addEventListener("abort", close, { once: true });
+  contents.once("destroyed", () => {
     if (child.exitCode === null) child.kill();
   });
-  win.on("page-title-updated", (event) => event.preventDefault());
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   try {
@@ -101,7 +114,7 @@ async function startLesson(subject: string) {
       child.once("exit", () => {
         clearTimeout(timer);
         reject(new Error("Lesson server stopped"));
-        if (!win.isDestroyed()) win.destroy();
+        close();
       });
       child.once("message", (value) => {
         clearTimeout(timer);
@@ -111,6 +124,28 @@ async function startLesson(subject: string) {
       });
     });
     const origin = "http://127.0.0.1:" + port;
+    contents.ipc.handle("learn:provider", async (event, action: unknown) => {
+      if (
+        event.senderFrame !== contents.mainFrame ||
+        !contents.mainFrame.url.startsWith(origin + "/") ||
+        typeof action !== "string" ||
+        !/^\/api\/subscriptions\/browser\?id=[0-9a-f-]{36}$/.test(action)
+      )
+        return;
+      // oxlint-disable-next-line effecttsgo/global-fetch -- Local owner returns an unfollowed 303 to the native sign-in bridge.
+      const response = await fetch(new URL(action, origin), {
+        method: "POST",
+        redirect: "manual",
+        headers: { origin, "x-learnharness-subscriptions": "1", "x-learnharness-desktop": secret },
+        signal: AbortSignal.timeout(15000),
+      });
+      const url = response.headers.get("location");
+      if (response.status !== 303 || !url) throw new Error("Expired provider sign-in");
+      const target = new URL(url);
+      if (target.protocol !== "https:" || target.username || target.password)
+        throw new Error("Invalid provider");
+      await Electron.shell.openExternal(target.href);
+    });
     contents.ipc.handle("learn:folder", async (event) => {
       if (
         event.senderFrame !== contents.mainFrame ||
@@ -147,25 +182,44 @@ async function startLesson(subject: string) {
       }
       callback({ requestHeaders: headers });
     });
+    const colors = Object.entries(palette)
+      .filter(([name, value]) => /^[a-z-]+$/.test(name) && /^[a-z0-9#.,%() /+-]+$/i.test(value))
+      .map(([name, value]) => "--" + name + ":" + value + " !important;")
+      .join("");
     contents.on("did-finish-load", () => {
-      if (new URL(contents.getURL()).origin !== origin) return;
-      void contents.insertCSS(`
-        html:root { --font-jetbrains: system-ui !important; --font-title: system-ui !important;
-          --font-prose: system-ui !important; --font-mono: ui-monospace, monospace !important; --radius: 6px !important; }
-        html.dark { --background:#191919 !important; --card:#232323 !important; --popover:#292929 !important;
-          --border:#393939 !important; --muted:#262626 !important; --accent:#343434 !important; }
-      `);
+      if (!contents.getURL().startsWith(origin + "/")) return;
+      void contents.insertCSS(
+        `
+        html:root { ${colors}
+          --font-jetbrains: system-ui !important; --font-title: system-ui !important;
+          --font-prose: system-ui !important; --font-mono: ui-monospace, monospace !important;
+          --radius: 6px !important; --lh-accent:var(--primary) !important;
+          --lh-ink-strong:var(--foreground) !important; --lh-line-strong:var(--foreground) !important;
+          --lh-ink-code:var(--foreground) !important; --lh-ink-italic:var(--foreground) !important; }
+        [role=dialog] h2 {font-size:18px; font-weight:600; letter-spacing:normal}
+      `,
+        { cssOrigin: "user" },
+      );
     });
     const timeout = AbortSignal.timeout(30000);
-    const stop = () => {
-      if (!win.isDestroyed()) win.destroy();
-    };
-    timeout.addEventListener("abort", stop, { once: true });
-    await win.loadURL(origin);
-    timeout.removeEventListener("abort", stop);
-    return win;
-  } catch (error) {
-    if (!win.isDestroyed()) win.destroy();
-    throw error;
+    timeout.addEventListener("abort", close, { once: true });
+    await contents.loadURL(origin);
+    timeout.removeEventListener("abort", close);
+    if (signal.aborted || contents.isDestroyed()) return signal.aborted;
+    win.contentView.addChildView(view);
+    win.on("resize", resize);
+    resize();
+    contents.focus();
+    await new Promise<void>((resolve) => contents.once("destroyed", () => resolve()));
+    return signal.aborted;
+  } catch {
+    return signal.aborted;
+  } finally {
+    signal.removeEventListener("abort", close);
+    win.off("resize", resize);
+    if (!win.isDestroyed()) win.contentView.removeChildView(view);
+    session.webRequest.onBeforeSendHeaders(null);
+    close();
+    if (child.exitCode === null) child.kill();
   }
 }

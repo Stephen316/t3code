@@ -18,6 +18,17 @@ npm run plugins:setup
 # fallback for demo rendering instead of launching T3 as a browser helper.
 node --input-type=module <<'JS'
 import fs from 'node:fs';
+// T3 owns only the server lifecycle IPC. Use the upstream web credential
+// owner for model discovery and sign-in, keeping desktop API authentication.
+for (const name of ["chatgpt-bridge","subscription-bridge","subscription-runtime"]) {
+  const file = "src/agent/"+name+".ts";
+  const text = fs.readFileSync(file,"utf8");
+  const updated = name === "subscription-runtime"
+    ? text.replace('process.env.LH_DESKTOP_SERVER !== "1" && !process.env.LH_DESKTOP_API_SECRET && !!runtime().request','!!runtime().request')
+    : text.replace(/return process.env.LH_DESKTOP_SERVER === "1" .*?process.connected === true;/,'return false;');
+  if (text === updated) throw Error("Unexpected subscription adapter: "+name);
+  fs.writeFileSync(file,updated);
+}
 const path = 'src/agent/subagents/headless.ts';
 const input = fs.readFileSync(path, 'utf8');
 const original = 'if (process.versions.electron) return process.execPath;';
@@ -51,6 +62,8 @@ cat > .next/standalone/t3-lesson-preload.cjs <<'PRELOAD'
 const { contextBridge, webUtils, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld("lh", {
+    subscriptionTransport: "web",
+    openSubscriptionBrowser: action => ipcRenderer.invoke("learn:provider", action),
     getPathForFile: file => webUtils.getPathForFile(file),
     chooseAttachmentFolder: () => ipcRenderer.invoke("learn:folder"),
   });

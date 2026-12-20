@@ -112,6 +112,72 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
+// Keep the window controls and return action in the trusted T3 renderer.
+// Resolve theme variables here so no theme stylesheet crosses into lesson content.
+async function openLearnSession(root: string): Promise<boolean> {
+  const panel = document.createElement("dialog");
+  panel.style.cssText =
+    "position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--background);color:var(--foreground);border:0;padding:0";
+  const bar = document.createElement("header");
+  bar.style.cssText =
+    "height:44px;display:flex;align-items:center;gap:16px;padding:0 16px 0 calc(var(--workspace-controls-left, 0px) + 12px);background:var(--toolbar-background);border-bottom:1px solid var(--border);-webkit-app-region:drag;font-size:13px";
+  const back = document.createElement("button");
+  back.textContent = "← T3 Learn";
+  back.style.cssText = "-webkit-app-region:no-drag;cursor:pointer;font-weight:500;padding:6px";
+  const label = document.createElement("span");
+  label.textContent = root.split(/[\\/]/).at(-1) ?? "";
+  label.style.color = "var(--muted-foreground)";
+  bar.append(back, label);
+  const loading = document.createElement("progress");
+  loading.style.cssText =
+    "display:block;width:120px;height:4px;margin:32vh auto;accent-color:var(--primary)";
+  loading.setAttribute("aria-label", "T3 Learn");
+  panel.append(bar, loading);
+  document.body.append(panel);
+  panel.showModal();
+  const palette: Record<string, string> = {};
+  const probe = document.createElement("span");
+  panel.append(probe);
+  for (const name of [
+    "background",
+    "foreground",
+    "card",
+    "card-foreground",
+    "popover",
+    "popover-foreground",
+    "primary",
+    "primary-foreground",
+    "secondary",
+    "secondary-foreground",
+    "muted",
+    "muted-foreground",
+    "accent",
+    "accent-foreground",
+    "border",
+    "input",
+    "ring",
+    "destructive",
+  ]) {
+    probe.style.color = "var(--" + name + ")";
+    palette[name] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+  const invoke = (subject: string): Promise<boolean> =>
+    ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, { root: subject, palette });
+  back.onclick = () => {
+    void invoke("");
+  };
+  panel.oncancel = (event) => {
+    event.preventDefault();
+    void invoke("");
+  };
+  try {
+    return await invoke(root);
+  } finally {
+    panel.remove();
+  }
+}
+
 contextBridge.exposeInMainWorld("desktopBridge", {
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
@@ -291,7 +357,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   cancelProviderAuthCallback: (url: string) =>
     ipcRenderer.invoke(IpcChannels.CANCEL_PROVIDER_AUTH_CALLBACK_CHANNEL, url),
   startFileDrag: (input) => ipcRenderer.invoke(IpcChannels.START_FILE_DRAG_CHANNEL, input),
-  openLearnSession: (root: string) => ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, root),
+  openLearnSession,
   openExternal: (url: string) => ipcRenderer.invoke(IpcChannels.OPEN_EXTERNAL_CHANNEL, url),
   readMedia: (url: string) => ipcRenderer.invoke(IpcChannels.READ_MEDIA_CHANNEL, url),
   writeClipboardPng: (png: Uint8Array) =>
