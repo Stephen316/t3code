@@ -7,7 +7,15 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 
-const sessions = new Map<Electron.BrowserWindow, AbortController>();
+interface Lesson {
+  root: string;
+  theme: string;
+  controller: AbortController;
+  visible: boolean;
+  updateVisibility?: () => void;
+  release?: (ok: boolean) => void;
+}
+const sessions = new WeakMap<Electron.BrowserWindow, Lesson>();
 
 type LessonFrame = { top: number; bottom: number; width: number };
 const frames = new WeakMap<Electron.BrowserWindow, LessonFrame>();
@@ -22,16 +30,53 @@ export async function openLesson(
   root: string,
   palette: Readonly<Record<string, string>>,
 ) {
+  const previous = sessions.get(win);
   if (!root) {
-    sessions.get(win)?.abort();
+    if (previous) {
+      previous.visible = false;
+      previous.updateVisibility?.();
+      previous.release?.(true);
+    }
     return true;
   }
-  if (sessions.has(win)) return false;
-  const controller = new AbortController();
-  sessions.set(win, controller);
+  const theme = JSON.stringify(palette);
+  if (
+    previous &&
+    previous.root === root &&
+    previous.theme === theme &&
+    !previous.controller.signal.aborted
+  ) {
+    previous.release?.(true);
+    previous.visible = true;
+    previous.updateVisibility?.();
+    return new Promise<boolean>((resolve) => {
+      previous.release = resolve;
+    });
+  }
+  previous?.controller.abort();
+  const lesson: Lesson = { root, theme, controller: new AbortController(), visible: true };
+  sessions.set(win, lesson);
+  const result = new Promise<boolean>((resolve) => {
+    lesson.release = resolve;
+  });
+  void runLesson(win, lesson, palette).then(
+    (ok) => lesson.release?.(ok),
+    () => lesson.release?.(false),
+  );
+  return result;
+}
+
+async function runLesson(
+  win: Electron.BrowserWindow,
+  lesson: Lesson,
+  palette: Readonly<Record<string, string>>,
+) {
+  const { controller, root } = lesson;
   const close = () => controller.abort();
   win.once("closed", close);
-  win.webContents.once("did-start-loading", close);
+  // Same-document route changes (including the workspace switch) keep the owner.
+  win.webContents.once("did-navigate", close);
+  win.webContents.once("render-process-gone", close);
   try {
     const subject = await NodeFSP.realpath(root);
     const home = await NodeFSP.realpath(NodeOS.homedir());
@@ -39,11 +84,14 @@ export async function openLesson(
       return false;
     const runtime = NodePath.join(process.resourcesPath, "learn-harness");
     await NodeFSP.access(NodePath.join(runtime, "server.js"));
-    return await startLesson(win, subject, runtime, palette, controller.signal);
+    return await startLesson(win, subject, runtime, palette, lesson);
   } finally {
     win.off("closed", close);
-    if (!win.isDestroyed()) win.webContents.off("did-start-loading", close);
-    sessions.delete(win);
+    if (!win.isDestroyed()) {
+      win.webContents.off("did-navigate", close);
+      win.webContents.off("render-process-gone", close);
+    }
+    if (sessions.get(win) === lesson) sessions.delete(win);
   }
 }
 
@@ -52,13 +100,14 @@ async function startLesson(
   subject: string,
   runtime: string,
   palette: Readonly<Record<string, string>>,
-  signal: AbortSignal,
+  lesson: Lesson,
 ) {
+  const { signal } = lesson.controller;
   const key = NodeCrypto.createHash("sha256").update(subject).digest("hex");
   const folder = NodePath.join(Electron.app.getPath("userData"), "learn", key);
   await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
   const secret = NodeCrypto.randomBytes(32).toString("hex");
-  if (signal.aborted) return true;
+  if (signal.aborted) return false;
   const view = new Electron.WebContentsView({
     webPreferences: {
       preload: NodePath.join(runtime, "t3-lesson-preload.cjs"),
@@ -254,19 +303,25 @@ async function startLesson(
     timeout.addEventListener("abort", close, { once: true });
     await contents.loadURL(origin);
     timeout.removeEventListener("abort", close);
-    if (signal.aborted || contents.isDestroyed()) return signal.aborted;
+    if (signal.aborted || contents.isDestroyed()) return false;
+    view.setVisible(false);
     win.contentView.addChildView(view);
     layouts.set(win, resize);
     win.on("resize", resize);
-    resize();
-    contents.focus();
+    lesson.updateVisibility = () => {
+      if (contents.isDestroyed() || win.isDestroyed()) return;
+      resize();
+      view.setVisible(lesson.visible);
+      if (lesson.visible) contents.focus();
+    };
+    lesson.updateVisibility();
     await new Promise<void>((resolve) => contents.once("destroyed", () => resolve()));
-    return signal.aborted;
+    return false;
   } catch {
-    return signal.aborted;
+    return false;
   } finally {
     signal.removeEventListener("abort", close);
-    layouts.delete(win);
+    if (layouts.get(win) === resize) layouts.delete(win);
     win.off("resize", resize);
     if (!win.isDestroyed()) win.contentView.removeChildView(view);
     session.webRequest.onBeforeSendHeaders(null);
