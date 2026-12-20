@@ -445,9 +445,16 @@ export const openLearnSession = DesktopIpc.makeIpcMethod({
   payload: Schema.Struct({
     root: Schema.String,
     palette: Schema.Record(Schema.String, Schema.String),
+    frame: Schema.optional(
+      Schema.Struct({ top: Schema.Int, width: Schema.Int, bottom: Schema.Int }),
+    ),
+    resizeOnly: Schema.optional(Schema.Boolean),
   }),
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* ({ root, palette }, event) {
+  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* (
+    { root, palette, frame, resizeOnly },
+    event,
+  ) {
     if (!event) return false;
     const main = yield* (yield* ElectronWindow.ElectronWindow).main;
     if (
@@ -459,7 +466,9 @@ export const openLearnSession = DesktopIpc.makeIpcMethod({
     const owner = main.value;
     return yield* Effect.promise(async () => {
       try {
-        const { openLesson } = await import("../../window/LearnSession.ts");
+        const { openLesson, layoutLesson } = await import("../../window/LearnSession.ts");
+        if (frame) layoutLesson(owner, frame);
+        if (resizeOnly) return true;
         return await openLesson(owner, root, palette);
       } catch {
         return false;

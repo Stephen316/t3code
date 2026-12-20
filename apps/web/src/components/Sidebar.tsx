@@ -3920,9 +3920,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
-    <SidebarFolderDrop>
-      <SidebarChromeHeader isElectron={isElectron} />
-      {isElectron && workspace === "learn" ? <LearnWorkspace /> : null}
+    <SidebarFrame learn={isElectron && workspace === "learn"}>
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
@@ -4743,6 +4741,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         )}
       </SidebarContent>
+    </SidebarFrame>
+  );
+}
+
+function SidebarFrame({ learn, children }: { learn: boolean; children: ReactNode }) {
+  return (
+    <SidebarFolderDrop>
+      <SidebarChromeHeader isElectron={isElectron} />
+      {learn ? <LearnWorkspace>{children}</LearnWorkspace> : children}
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

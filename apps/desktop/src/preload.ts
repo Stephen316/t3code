@@ -164,10 +164,60 @@ async function openLearnSession(root: string): Promise<boolean> {
   }
   palette.scheme = document.documentElement.classList.contains("dark") ? "dark" : "light";
   probe.remove();
+  const slot = document.querySelector<HTMLElement>("[data-learn-slot]");
+  const canvas = document.querySelector<HTMLElement>("[data-learn-canvas]");
+  if (!slot || !canvas) return false;
+  function measure(element: HTMLElement, surface: HTMLElement) {
+    const rect = element.getBoundingClientRect();
+    const width = Math.round(rect.right);
+    surface.style.left = width + "px";
+    const popup = document.querySelector('[data-slot="menu-popup"]')?.getBoundingClientRect();
+    const top = Math.ceil(Math.max(rect.top, popup?.bottom ?? 0));
+    return { top, width, bottom: Math.ceil(window.innerHeight - rect.bottom) };
+  }
+  let frame = measure(slot, canvas);
   const done: Promise<boolean> = ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, {
     root,
     palette,
+    frame,
   });
+  const update = () => {
+    const next = measure(slot, canvas);
+    if (next.width === frame.width && next.top === frame.top && next.bottom === frame.bottom)
+      return;
+    frame = next;
+    void ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, {
+      root,
+      palette: {},
+      frame,
+      resizeOnly: true,
+    });
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(slot);
+  // Electron child views sit above the renderer. Leave room for the workspace
+  // menu after its portal has been positioned, without restarting the lesson.
+  let pending = 0;
+  const menus = new MutationObserver((changes) => {
+    if (
+      pending ||
+      !changes.some((change) =>
+        [...change.addedNodes, ...change.removedNodes].some(
+          (node) =>
+            node instanceof Element &&
+            (node.matches('[data-slot="menu-popup"]') ||
+              node.querySelector('[data-slot="menu-popup"]')),
+        ),
+      )
+    )
+      return;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      update();
+    });
+  });
+  menus.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("resize", update);
   const close = () => {
     void ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, { root: "", palette: {} });
   };
@@ -175,6 +225,10 @@ async function openLearnSession(root: string): Promise<boolean> {
   try {
     return await done;
   } finally {
+    observer.disconnect();
+    menus.disconnect();
+    cancelAnimationFrame(pending);
+    window.removeEventListener("resize", update);
     if (currentLesson?.done === done) currentLesson = undefined;
   }
 }

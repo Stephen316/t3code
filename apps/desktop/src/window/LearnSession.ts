@@ -9,6 +9,14 @@ import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 
 const sessions = new Map<Electron.BrowserWindow, AbortController>();
 
+type LessonFrame = { top: number; bottom: number; width: number };
+const frames = new WeakMap<Electron.BrowserWindow, LessonFrame>();
+const layouts = new WeakMap<Electron.BrowserWindow, () => void>();
+export function layoutLesson(win: Electron.BrowserWindow, frame: LessonFrame) {
+  frames.set(win, frame);
+  layouts.get(win)?.();
+}
+
 export async function openLesson(
   win: Electron.BrowserWindow,
   root: string,
@@ -88,11 +96,33 @@ async function startLesson(
       },
     },
   );
+  let lastWidth = -1;
+  let widthStyle: Promise<string> | undefined;
   const resize = () => {
-    if (win.isDestroyed()) return;
+    const frame = frames.get(win);
+    if (!frame || win.isDestroyed() || contents.isDestroyed()) return;
     const { width, height } = win.getContentBounds();
-    const y = Math.round(44 * win.webContents.getZoomFactor());
-    view.setBounds({ x: 0, y, width, height: Math.max(0, height - y) });
+    const zoom = win.webContents.getZoomFactor();
+    const y = Math.max(0, Math.round(frame.top * zoom));
+    const bottom = Math.max(0, Math.round(frame.bottom * zoom));
+    view.setBounds({ x: 0, y, width, height: Math.max(0, height - y - bottom) });
+    contents.setZoomFactor(zoom);
+    const sidebar = Math.max(0, Math.min(frame.width, Math.round(width / zoom)));
+    if (lastWidth === sidebar) return;
+    lastWidth = sidebar;
+    const previous = widthStyle;
+    widthStyle = contents.insertCSS(
+      "aside.sidebar-motion, aside.sidebar-motion > div {width:" +
+        sidebar +
+        "px !important;transition:none !important}",
+      { cssOrigin: "user" },
+    );
+    if (previous)
+      void previous
+        .then((key) => {
+          if (!contents.isDestroyed()) return contents.removeInsertedCSS(key);
+        })
+        .catch(() => undefined);
   };
   const close = () => {
     if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
@@ -209,6 +239,8 @@ async function startLesson(
           --border: var(--sidebar-border);
           color: var(--sidebar-foreground);
         }
+        aside.sidebar-motion .lh-lights-gutter, [aria-label="Open sidebar"].sidebar-motion { display:none !important; }
+        aside.sidebar-motion { font-family:system-ui; font-size:13px; }
         aside.sidebar-motion .bg-accent { background-color: var(--sidebar-row-selected) !important; }
         aside.sidebar-motion .bg-accent:hover { background-color: var(--sidebar-row-active) !important; }
         aside.sidebar-motion input { background-color: var(--sidebar-control-surface) !important; }
@@ -224,6 +256,7 @@ async function startLesson(
     timeout.removeEventListener("abort", close);
     if (signal.aborted || contents.isDestroyed()) return signal.aborted;
     win.contentView.addChildView(view);
+    layouts.set(win, resize);
     win.on("resize", resize);
     resize();
     contents.focus();
@@ -233,6 +266,7 @@ async function startLesson(
     return signal.aborted;
   } finally {
     signal.removeEventListener("abort", close);
+    layouts.delete(win);
     win.off("resize", resize);
     if (!win.isDestroyed()) win.contentView.removeChildView(view);
     session.webRequest.onBeforeSendHeaders(null);
