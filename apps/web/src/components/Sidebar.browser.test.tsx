@@ -59,6 +59,9 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
+import { RegistryContext } from "@effect/atom-react";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { setAppWorkspace } from "../state/appWorkspace";
 import { SidebarProjectDirectory } from "./sidebar/SidebarProjectDirectory";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
@@ -1596,6 +1599,56 @@ describe("sidebar thread project name", () => {
 });
 
 describe("sidebar project directory", () => {
+  it("opens a local subject in Learn without replacing normal project navigation", async () => {
+    const subject = project("Physics");
+    const openLearnSession = vi.fn(async () => true);
+    using _bridge = stubGlobal("desktopBridge", {
+      openLearnSession,
+      getLocalEnvironmentBootstraps: async () => [],
+    });
+    const onSelect = vi.fn();
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    const directory = (
+      <SidebarProjectDirectory
+        projects={[
+          {
+            ...subject,
+            projectKey: "Physics",
+            displayName: "Physics",
+            groupedProjectCount: 1,
+            environmentPresence: "local-only",
+            allRemoteMembersAreDesktopLocal: false,
+            allRemoteMembersAreWsl: false,
+            memberProjects: [],
+            memberProjectRefs: [scopeProjectRef(subject.environmentId, subject.id)],
+            remoteEnvironmentLabels: [],
+            pinned: false,
+            archived: false,
+          },
+        ]}
+        onSelect={onSelect}
+        onAddProject={() => {}}
+        onNewThread={() => {}}
+      />
+    );
+    setAppWorkspace("code");
+    await using screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>{directory}</RegistryContext.Provider>,
+    );
+    const lessons = screen.getByRole("button", { name: "Open lessons for Physics" });
+    await expect.element(lessons).not.toBeInTheDocument();
+    try {
+      await act(async () => setAppWorkspace("learn"));
+      await lessons.click();
+      expect(openLearnSession).toHaveBeenCalledWith(subject.workspaceRoot);
+      expect(onSelect).not.toHaveBeenCalled();
+      await screen.getByRole("button", { name: "Physics", exact: true }).click();
+      expect(onSelect).toHaveBeenCalledOnce();
+    } finally {
+      await act(async () => setAppWorkspace("code"));
+    }
+  });
+
   it("clears the completed count after a chat is opened", async () => {
     const activeProject = project("completed");
     const thread = {

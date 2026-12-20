@@ -1,3 +1,5 @@
+import { useAppWorkspace } from "../../state/appWorkspace";
+import { toastManager } from "../ui/toast";
 import { projectDirectoryCounts } from "./SidebarProjectDirectory.logic";
 import { filterTopLevelProjects, useSidebarSubprojects } from "../../hooks/useSidebarSubprojects";
 import {
@@ -29,6 +31,9 @@ export function SidebarProjectDirectory({
   onNewThread: (event: MouseEvent) => void;
 }) {
   const gt = useGT();
+  const learn = useAppWorkspace() === "learn";
+  const openLesson = learn ? window.desktopBridge?.openLearnSession : undefined;
+  const [opening, setOpening] = useState<string | null>(null);
   const { byProject } = useSidebarSubprojects();
   const threads = useQuietThreadShells();
   const hidden = useHiddenThreadKeys();
@@ -71,7 +76,12 @@ export function SidebarProjectDirectory({
             { live: 0, complete: 0 },
           );
           return (
-            <li key={project.projectKey}>
+            <li
+              key={project.projectKey}
+              className={
+                openLesson ? "flex items-center [&>button:first-child]:min-w-0" : undefined
+              }
+            >
               <button
                 type="button"
                 onClick={() => onSelect(project)}
@@ -99,6 +109,28 @@ export function SidebarProjectDirectory({
                 </span>
                 <ChevronRightIcon aria-hidden className="size-4 text-sidebar-muted-foreground" />
               </button>
+              {openLesson && project.environmentPresence === "local-only" ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={opening !== null}
+                  aria-label={gt`Open lessons for ${{ subject: project.displayName }}`}
+                  onClick={async () => {
+                    setOpening(project.projectKey);
+                    const opened = await openLesson(project.workspaceRoot).catch(() => false);
+                    setOpening(null);
+                    if (!opened) {
+                      toastManager.add({
+                        type: "error",
+                        title: gt`Could not open lessons`,
+                        description: gt`Check that this subject is in T3 Learn and the desktop build includes LearnHarness.`,
+                      });
+                    }
+                  }}
+                >
+                  {opening === project.projectKey ? gt`Opening…` : gt`Lessons`}
+                </Button>
+              ) : null}
             </li>
           );
         })}

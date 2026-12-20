@@ -35,6 +35,23 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     electronPlatformName === "darwin"
       ? path.join(appOutDir, `${product}.app`, "Contents", "Resources")
       : path.join(appOutDir, "resources");
+  // Copy the standalone Next tree verbatim before signing. Electron Builder's
+  // extraResources filter drops nested node_modules and breaks the engine.
+  if (process.env.T3CODE_LEARN_RUNTIME) {
+    const source = process.env.T3CODE_LEARN_RUNTIME;
+    for (const file of [
+      "server.js",
+      "node_modules/next/package.json",
+      ".next/BUILD_ID",
+      "t3-lesson-preload.cjs",
+    ]) {
+      fs.accessSync(path.join(source, file));
+    }
+    fs.cpSync(source, path.join(resources, "learn-harness"), {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+  }
   const executable =
     electronPlatformName === "darwin"
       ? path.join(appOutDir, `${product}.app`, "Contents", "MacOS", product)

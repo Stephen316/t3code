@@ -440,6 +440,23 @@ export const showContextMenu = DesktopIpc.makeIpcMethod({
   }),
 });
 
+export const openLearnSession = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.OPEN_LEARN_SESSION,
+  payload: Schema.String,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.window.openLearnSession")(function* (root) {
+    return yield* Effect.promise(async () => {
+      try {
+        const { openLesson } = await import("../../window/LearnSession.ts");
+        await openLesson(root);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  }),
+});
+
 export const openExternal = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.OPEN_EXTERNAL_CHANNEL,
   payload: Schema.String,
