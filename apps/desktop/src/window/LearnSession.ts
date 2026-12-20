@@ -7,31 +7,20 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { isLearnProjectRoot } from "@t3tools/shared/learnWorkspace";
 
-interface LessonSession {
-  controller: AbortController;
-  bounds: Electron.Rectangle;
-  resize?: () => void;
-}
-const sessions = new Map<Electron.BrowserWindow, LessonSession>();
+const sessions = new Map<Electron.BrowserWindow, AbortController>();
 
 export async function openLesson(
   win: Electron.BrowserWindow,
   root: string,
   palette: Readonly<Record<string, string>>,
-  bounds?: Electron.Rectangle,
 ) {
   if (!root) {
-    const current = sessions.get(win);
-    if (current && bounds) {
-      current.bounds = bounds;
-      current.resize?.();
-    } else if (!bounds) current?.controller.abort();
+    sessions.get(win)?.abort();
     return true;
   }
-  if (!bounds || sessions.has(win)) return false;
+  if (sessions.has(win)) return false;
   const controller = new AbortController();
-  const layout: LessonSession = { controller, bounds };
-  sessions.set(win, layout);
+  sessions.set(win, controller);
   const close = () => controller.abort();
   win.once("closed", close);
   win.webContents.once("did-start-loading", close);
@@ -42,7 +31,7 @@ export async function openLesson(
       return false;
     const runtime = NodePath.join(process.resourcesPath, "learn-harness");
     await NodeFSP.access(NodePath.join(runtime, "server.js"));
-    return await startLesson(win, subject, runtime, palette, layout);
+    return await startLesson(win, subject, runtime, palette, controller.signal);
   } finally {
     win.off("closed", close);
     if (!win.isDestroyed()) win.webContents.off("did-start-loading", close);
@@ -55,9 +44,8 @@ async function startLesson(
   subject: string,
   runtime: string,
   palette: Readonly<Record<string, string>>,
-  layout: LessonSession,
+  signal: AbortSignal,
 ) {
-  const signal = layout.controller.signal;
   const key = NodeCrypto.createHash("sha256").update(subject).digest("hex");
   const folder = NodePath.join(Electron.app.getPath("userData"), "learn", key);
   await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
@@ -103,18 +91,9 @@ async function startLesson(
   const resize = () => {
     if (win.isDestroyed()) return;
     const { width, height } = win.getContentBounds();
-    const scale = win.webContents.getZoomFactor();
-    const rect = layout.bounds;
-    const x = Math.min(width, Math.max(0, Math.round(rect.x * scale)));
-    const y = Math.min(height, Math.max(0, Math.round(rect.y * scale)));
-    view.setBounds({
-      x,
-      y,
-      width: Math.max(0, Math.min(width, Math.round((rect.x + rect.width) * scale)) - x),
-      height: Math.max(0, Math.min(height, Math.round((rect.y + rect.height) * scale)) - y),
-    });
+    const y = Math.round(44 * win.webContents.getZoomFactor());
+    view.setBounds({ x: 0, y, width, height: Math.max(0, height - y) });
   };
-  layout.resize = resize;
   const close = () => {
     if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
   };
@@ -217,6 +196,15 @@ async function startLesson(
           --radius: 6px !important; --lh-accent:var(--primary) !important;
           --lh-ink-strong:var(--foreground) !important; --lh-line-strong:var(--foreground) !important;
           --lh-ink-code:var(--foreground) !important; --lh-ink-italic:var(--foreground) !important; }
+        aside.sidebar-motion {
+          --background: var(--sidebar);
+          --foreground: var(--sidebar-foreground);
+          --muted-foreground: var(--sidebar-muted-foreground);
+          --accent: var(--sidebar-row-hover);
+          --accent-foreground: var(--sidebar-foreground);
+          --border: var(--sidebar-border);
+          color: var(--sidebar-foreground);
+        }
         [role=dialog] h2 {font-size:18px; font-weight:600; letter-spacing:normal}
       `,
         { cssOrigin: "user" },

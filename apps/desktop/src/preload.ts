@@ -122,14 +122,12 @@ async function openLearnSession(root: string): Promise<boolean> {
     if (currentLesson && currentLesson !== previous) return true;
   }
   if (!root) return true;
-  const chat = document.querySelector<HTMLElement>('main[data-slot="sidebar-inset"]:not([inert])');
-  if (!chat) return false;
-  const panel = document.createElement("section");
+  const panel = document.createElement("dialog");
   panel.style.cssText =
-    "position:fixed;z-index:40;background:var(--background);color:var(--foreground);overflow:hidden";
+    "position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--background);color:var(--foreground);border:0;padding:0";
   const bar = document.createElement("header");
   bar.style.cssText =
-    "height:44px;display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--toolbar-background);border-bottom:1px solid var(--border);-webkit-app-region:drag;font-size:13px";
+    "height:44px;display:flex;align-items:center;gap:16px;padding:0 16px 0 calc(var(--workspace-controls-left, 0px) + 12px);background:var(--toolbar-background);border-bottom:1px solid var(--border);-webkit-app-region:drag;font-size:13px";
   const back = document.createElement("button");
   back.textContent = "← T3 Learn";
   back.style.cssText = "-webkit-app-region:no-drag;cursor:pointer;font-weight:500;padding:6px";
@@ -143,11 +141,16 @@ async function openLearnSession(root: string): Promise<boolean> {
   loading.setAttribute("aria-label", "T3 Learn");
   panel.append(bar, loading);
   document.body.append(panel);
-  chat.inert = true;
+  panel.showModal();
   const palette: Record<string, string> = {};
   const probe = document.createElement("span");
   panel.append(probe);
   for (const name of [
+    "sidebar",
+    "sidebar-foreground",
+    "sidebar-muted-foreground",
+    "sidebar-border",
+    "sidebar-row-hover",
     "background",
     "foreground",
     "card",
@@ -171,51 +174,26 @@ async function openLearnSession(root: string): Promise<boolean> {
     palette[name] = getComputedStyle(probe).color;
   }
   probe.remove();
-  // Measure the actual chat inset, including animated sidebar changes and zoom.
-  const measure = () => {
-    const rect = chat.getBoundingClientRect();
-    const { left, top, width, height } = rect;
-    Object.assign(panel.style, {
-      left: left + "px",
-      top: top + "px",
-      width: width + "px",
-      height: height + "px",
-    });
-    bar.style.paddingLeft = left < 80 ? "calc(var(--workspace-controls-left, 0px) + 52px)" : "12px";
-    const y = bar.getBoundingClientRect().bottom;
-    return { x: left, y, width, height: Math.max(0, rect.bottom - y) };
-  };
-  const bounds = measure();
   const done: Promise<boolean> = ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, {
     root,
     palette,
-    bounds,
   });
   const close = () => {
     void ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, { root: "", palette: {} });
   };
   currentLesson = { close, done };
   back.onclick = close;
-  const observer = new ResizeObserver(() => {
-    if (!chat.isConnected) {
-      close();
-      return;
-    }
-    void ipcRenderer.invoke(IpcChannels.OPEN_LEARN_SESSION, {
-      root: "",
-      palette: {},
-      bounds: measure(),
-    });
-  });
-  observer.observe(chat);
+  panel.oncancel = (event) => {
+    event.preventDefault();
+    close();
+  };
   window.addEventListener("hashchange", close);
   try {
     return await done;
   } finally {
-    observer.disconnect();
     window.removeEventListener("hashchange", close);
     if (currentLesson?.done === done) currentLesson = undefined;
-    chat.inert = false;
+    panel.close();
     panel.remove();
   }
 }
