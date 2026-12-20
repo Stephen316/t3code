@@ -191,11 +191,15 @@ async function startLesson(
       void contents.insertCSS(
         `
         html:root { ${colors}
+          color-scheme:var(--scheme) !important;
+          --lh-error:var(--destructive) !important;
+          --lh-success:var(--success) !important;
+          --lh-warning:var(--warning) !important;
           --font-jetbrains: system-ui !important; --font-title: system-ui !important;
           --font-prose: system-ui !important; --font-mono: ui-monospace, monospace !important;
           --radius: 6px !important; --lh-accent:var(--primary) !important;
           --lh-ink-strong:var(--foreground) !important; --lh-line-strong:var(--foreground) !important;
-          --lh-ink-code:var(--foreground) !important; --lh-ink-italic:var(--foreground) !important; }
+          --lh-ink-code:var(--code-foreground) !important; --lh-ink-italic:var(--foreground) !important; }
         aside.sidebar-motion {
           --background: var(--sidebar);
           --foreground: var(--sidebar-foreground);
@@ -205,6 +209,10 @@ async function startLesson(
           --border: var(--sidebar-border);
           color: var(--sidebar-foreground);
         }
+        aside.sidebar-motion .bg-accent { background-color: var(--sidebar-row-selected) !important; }
+        aside.sidebar-motion .bg-accent:hover { background-color: var(--sidebar-row-active) !important; }
+        aside.sidebar-motion input { background-color: var(--sidebar-control-surface) !important; }
+        pre {background-color:var(--code-background) !important;color:var(--code-foreground) !important}
         [role=dialog] h2 {font-size:18px; font-weight:600; letter-spacing:normal}
       `,
         { cssOrigin: "user" },

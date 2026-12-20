@@ -1,3 +1,4 @@
+import { LearnWorkspace } from "./sidebar/LearnWorkspace";
 import { newProjectId } from "../lib/utils";
 import { useAtomCommand } from "../state/use-atom-command";
 import { SidebarSubprojectControls, SidebarSubprojectChats } from "./sidebar/SidebarSubprojects";
@@ -1115,6 +1116,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
+  const workspace = useAppWorkspace();
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
@@ -3920,6 +3922,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      {isElectron && workspace === "learn" ? <LearnWorkspace /> : null}
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
