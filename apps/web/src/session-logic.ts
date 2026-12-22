@@ -675,7 +675,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   for (const row of input.visibleTurnItems) {
     const { item } = row;
     if (item.type === "system_notice") {
-      const startupServer = /^MCP server (.+) failed to start$/.exec(item.title ?? "")?.[1];
+      const startupServer =
+        item.mcpSignIn?.requested === true
+          ? undefined
+          : (item.mcpSignIn?.server ??
+            /^MCP server (.+) failed to start$/.exec(item.title ?? "")?.[1]);
       if (startupServer && !mcpCallsByTurn.get(turnKey(item))?.has(startupServer)) continue;
     }
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;

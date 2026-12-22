@@ -165,6 +165,17 @@ describe("V2 session presentation", () => {
         })),
         optimisticMessages: [],
       });
+    const signIn: OrchestrationV2TurnItem = {
+      ...notice,
+      title: "MCP server unusual-whales needs a sign-in",
+      mcpSignIn: { server: "unusual-whales" },
+    };
+    expect(entries([signIn])).toHaveLength(0);
+    expect(entries([signIn, call]).some((entry) => entry.id === signIn.id)).toBe(true);
+    expect(entries([signIn, { ...call, runId: RunId.make("other-run") }])).toHaveLength(1);
+    expect(
+      entries([{ ...signIn, mcpSignIn: { server: "unusual-whales", requested: true } }]),
+    ).toHaveLength(1);
     expect(entries([notice])).toHaveLength(0);
     expect(entries([notice, call]).some((entry) => entry.id === notice.id)).toBe(true);
     expect(
