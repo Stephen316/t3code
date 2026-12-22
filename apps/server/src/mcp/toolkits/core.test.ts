@@ -209,7 +209,7 @@ const layerCoreSupport = (options: CoreSupportOptions = {}) => {
 const layerThreadServer = (options: CoreSupportOptions = {}) =>
   McpHttpServer.layerThreadToolkit.pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-    Layer.provide(layerCoreSupport(options)),
+    Layer.provideMerge(layerCoreSupport(options)),
   );
 
 const layerOrchestratorServer = (options: CoreSupportOptions = {}) =>
@@ -217,6 +217,63 @@ const layerOrchestratorServer = (options: CoreSupportOptions = {}) =>
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerCoreSupport(options)),
   );
+
+it.effect("keeps roadmap progress in the caller chat and rejects stale completions", () =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const server = yield* McpServer.McpServer;
+    const call = (name: string, args: Record<string, string>, id = threadId) =>
+      server.callTool({ name, arguments: args }).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, {
+          ...scope,
+          thread: { ...scope.thread!, threadId: id },
+        }),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    const revision = CommandId.make("roadmap-start");
+    const items = ["Build", "Ship"].map((title) => ({
+      id: title,
+      title,
+      criteria: "Test",
+      proof: null,
+    }));
+    yield* threads.dispatch({
+      type: "thread.metadata.update",
+      threadId,
+      commandId: revision,
+      roadmap: { expectedRevision: null, items },
+    });
+    expect((yield* call("t3_roadmap_read", {})).structuredContent).toMatchObject({
+      roadmap: { revision, items },
+    });
+    expect(
+      (yield* call("t3_roadmap_read", {}, fullAccessThreadId)).structuredContent,
+    ).toMatchObject({ roadmap: null });
+    const complete = () => call("t3_roadmap_complete", { revision, proof: "Tests passed" });
+    expect(declaredFailure(yield* complete())).toBeUndefined();
+    expect(declaredFailure(yield* complete())).toMatchObject({ code: "invalid_request" });
+    const stale = yield* Effect.result(
+      threads.dispatch({
+        type: "thread.metadata.update",
+        threadId,
+        commandId: CommandId.make("roadmap-stale"),
+        roadmap: { expectedRevision: revision, items: [] },
+      }),
+    );
+    expect(stale._tag).toBe("Failure");
+    expect((yield* call("t3_roadmap_read", {})).structuredContent).toMatchObject({
+      roadmap: { items: [{ ...items[0], proof: "Tests passed" }, items[1]] },
+    });
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({
+        seedThreads: [threadId, fullAccessThreadId].map((id) =>
+          McpToolAccessTestkit.liveThreadShell(id, { activeRunId: RunId.make("run:" + id) }),
+        ),
+      }),
+    ),
+  ),
+);
 
 it.effect("checks capability through the production registration", () =>
   Effect.gen(function* () {

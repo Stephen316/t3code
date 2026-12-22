@@ -593,6 +593,23 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+export const RoadmapItem = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  criteria: Schema.String.check(Schema.isMaxLength(500)),
+  proof: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(500))),
+});
+export type RoadmapItem = typeof RoadmapItem.Type;
+export const ThreadRoadmap = Schema.Struct({
+  revision: CommandId,
+  items: Schema.Array(RoadmapItem).check(Schema.isMaxLength(50)),
+});
+export type ThreadRoadmap = typeof ThreadRoadmap.Type;
+export const RoadmapUpdate = Schema.Struct({
+  expectedRevision: Schema.NullOr(CommandId),
+  items: ThreadRoadmap.fields.items,
+});
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -642,6 +659,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  roadmap: Schema.optional(ThreadRoadmap),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3707,6 +3725,7 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     title: Schema.optional(TrimmedNonEmptyString),
+    roadmap: Schema.optional(RoadmapUpdate),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
     worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

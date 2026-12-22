@@ -4716,6 +4716,11 @@ export default function ChatView(props: ChatViewProps) {
                 />
 
                 <ThreadDetailsPanel
+                  roadmap={
+                    serverProjection?.thread.id === detailsThreadId
+                      ? (serverProjection.thread.roadmap ?? null)
+                      : undefined
+                  }
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
                   forceNewWorktree={multipleModelSelections !== null}
