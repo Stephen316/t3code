@@ -1,3 +1,4 @@
+import "~/index.css";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
@@ -11,7 +12,7 @@ import {
   type AuthSessionState,
   type ScopedThreadRef,
   ThreadIssueLink,
-  type ThreadPullRequestLink,
+  ThreadPullRequestLink,
   type VcsRef,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -21,6 +22,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
+const decodePullRequestLink = Schema.decodeSync(ThreadPullRequestLink);
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
 const state = vi.hoisted(() => ({
@@ -417,11 +419,40 @@ it("updates the draft base branch instead of checking out a previous worktree wh
 });
 
 it("opens a separate roadmap editor below the chat details", async () => {
-  using fixture = setup({ workspaceRoot: "/work/repo", folder: "/work/repo" });
+  const title = "Feat - Add per-chat roadmaps with verified milestone updates";
+  const linkedAt = "2026-12-10T00:00:00.000Z";
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    pullRequests: [
+      decodePullRequestLink({
+        host: "github.com",
+        repository: "test/repo",
+        number: 3,
+        url: "https://github.com/test/repo/pull/3",
+        source: "agent",
+        linkedAt,
+        stack: null,
+        snapshot: {
+          state: "open",
+          title,
+          headBranch: "feature",
+          baseBranch: "main",
+          isDraft: false,
+          updatedAt: null,
+          syncedAt: linkedAt,
+        },
+      }),
+    ],
+  });
   await using _screen = await render(<Panel fixture={fixture} />);
   const roadmap = page.getByRole("region", { name: "Roadmap" });
   await expect.element(roadmap).toBeVisible();
   const element = roadmap.element();
+  const viewport = element.closest("[data-slot=scroll-area-viewport]")!;
+  expect(viewport.textContent).toContain(title);
+  expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
+  expect(element.getBoundingClientRect().width).toBeLessThanOrEqual(placement.width);
   expect(element.getBoundingClientRect().top).toBeGreaterThan(
     element.previousElementSibling!.getBoundingClientRect().bottom,
   );
