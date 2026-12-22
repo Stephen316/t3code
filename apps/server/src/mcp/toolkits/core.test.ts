@@ -15,6 +15,7 @@ import {
   RunId,
   ScheduledTaskId,
   ThreadId,
+  ThreadRoadmap,
   TurnItemId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProjectedTurnItem,
@@ -270,6 +271,79 @@ it.effect("keeps roadmap progress in the caller chat and rejects stale completio
         seedThreads: [threadId, fullAccessThreadId].map((id) =>
           McpToolAccessTestkit.liveThreadShell(id, { activeRunId: RunId.make("run:" + id) }),
         ),
+      }),
+    ),
+  ),
+);
+
+const decodeRoadmap = Schema.decodeUnknownEffect(Schema.Struct({ roadmap: ThreadRoadmap }));
+
+it.effect("external clients manage a named roadmap with revision and permission checks", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const call = (
+      name: string,
+      args: Record<string, unknown>,
+      access: McpInvocationContext.McpClientCaller["access"] = "auto",
+    ) =>
+      server
+        .callTool({ name, arguments: args })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope(access)),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const update = (revision: string | null, fields: Record<string, unknown>) =>
+      call("t3_roadmap_update", { threadId, revision, ...fields }).pipe(
+        Effect.flatMap((result) => decodeRoadmap(result.structuredContent)),
+        Effect.map(({ roadmap }) => roadmap),
+      );
+    expect(declaredFailure(yield* call("t3_roadmap_read", {}))).toMatchObject({
+      code: "target_required",
+    });
+    const add = { threadId, revision: null, action: "add", title: "Build" };
+    expect(declaredFailure(yield* call("t3_roadmap_update", add, "read-only"))).toMatchObject({
+      code: "capability_denied",
+    });
+    const first = yield* update(null, add);
+    expect(declaredFailure(yield* call("t3_roadmap_update", add))).toMatchObject({
+      code: "invalid_request",
+    });
+    const second = yield* update(first.revision, { action: "add", title: "Test" });
+    const itemId = second.items[1]!.id;
+    const moved = yield* update(second.revision, { action: "move", itemId, position: 1 });
+    expect(moved.items.map((item) => item.title)).toEqual(["Test", "Build"]);
+    const edited = yield* update(moved.revision, {
+      action: "edit",
+      itemId,
+      title: "Verify",
+      criteria: "Pass",
+    });
+    const complete = { threadId, revision: edited.revision, proof: "Passed" };
+    expect(
+      declaredFailure(yield* call("t3_roadmap_complete", complete, "read-only")),
+    ).toMatchObject({ code: "capability_denied" });
+    expect((yield* call("t3_roadmap_complete", complete)).isError).toBe(false);
+    const read = yield* call("t3_roadmap_read", { threadId }, "read-only");
+    const { roadmap: done } = yield* decodeRoadmap(read.structuredContent);
+    expect(done.items[0]).toMatchObject({
+      id: itemId,
+      title: "Verify",
+      criteria: "Pass",
+      proof: "Passed",
+    });
+    const reopened = yield* update(done.revision, { action: "reopen", itemId });
+    expect(reopened.items[0]?.proof).toBeNull();
+    const removed = yield* update(reopened.revision, { action: "delete", itemId });
+    expect(removed.items).toEqual(first.items);
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({
+        seedThreads: [
+          McpToolAccessTestkit.liveThreadShell(threadId, {
+            runtimeMode: "auto",
+            activeRunId: null,
+          }),
+        ],
       }),
     ),
   ),
