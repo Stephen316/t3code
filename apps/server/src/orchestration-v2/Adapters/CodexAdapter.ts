@@ -1,3 +1,4 @@
+import { roadmapContext } from "../roadmap.ts";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -9354,14 +9355,22 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             }
             // A bare objective gets echoed back, and "start this goal" gets a
             // create_goal call that Codex rejects because the goal already exists.
+            const roadmap = roadmapContext(turnInput.appThread.roadmap);
             yield* activateGoal(
               turnInput,
               threadId,
-              command.type === "set"
+              command.type === "set" || roadmap !== ""
                 ? toCodexInput(
                     {
                       ...turnInput.message,
-                      text: `This thread's goal is already set. Do not call create_goal. Start working on it now: ${command.objective}`,
+                      text: [
+                        command.type === "set"
+                          ? `This thread's goal is already set. Do not call create_goal. Start working on it now: ${command.objective}`
+                          : "Resume the existing goal.",
+                        roadmap,
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n"),
                     },
                     turnInput.modelSelection.model,
                   )

@@ -1,4 +1,5 @@
 import {
+  ThreadRoadmap,
   OrchestratorMcpEnvironmentTarget,
   ScheduledTaskId,
   ScheduledTask,
@@ -278,7 +279,31 @@ const SubmitOutputTool = Tool.make("t3_submit_output", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ReadRoadmap = Tool.make("t3_roadmap_read", {
+  ...commandTool,
+  description: "Read this chat's user-defined roadmap. The first item without proof is current.",
+  parameters: Schema.Struct({ unfinishedOnly: Schema.optional(Schema.Boolean) }),
+  success: Schema.Struct({ roadmap: Schema.NullOr(ThreadRoadmap) }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const CompleteRoadmap = Tool.make("t3_roadmap_complete", {
+  ...commandTool,
+  description:
+    "Complete only the current milestone in this chat after verifying its criteria. Supply the revision you worked from and concrete proof.",
+  parameters: Schema.Struct({
+    revision: ThreadRoadmap.fields.revision,
+    proof: TrimmedNonEmptyString.check(Schema.isMaxLength(500)),
+  }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const ThreadToolkit = Toolkit.make(
+  ReadRoadmap,
+  CompleteRoadmap,
   ScheduledTaskRunTool,
   ThreadSearchTool,
   ThreadConfigureTool,

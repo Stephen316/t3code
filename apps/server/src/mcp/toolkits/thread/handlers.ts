@@ -391,6 +391,44 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
+  t3_roadmap_read: McpToolAccess.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { projection } = yield* readThread();
+      const roadmap = projection.thread.roadmap;
+      return {
+        roadmap:
+          roadmap && input.unfinishedOnly
+            ? { ...roadmap, items: roadmap.items.filter((item) => item.proof === null) }
+            : (roadmap ?? null),
+      };
+    }),
+  ),
+  t3_roadmap_complete: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { projection, threads } = yield* readThread();
+      const { roadmap, id } = projection.thread;
+      const current = roadmap?.items.find((item) => item.proof === null);
+      if (!roadmap || !current || roadmap.revision !== input.revision) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "No matching current milestone. Read this chat's roadmap again.",
+        });
+      }
+      return yield* threads
+        .dispatch({
+          type: "thread.metadata.update",
+          threadId: id,
+          commandId: yield* newCommandId(),
+          roadmap: {
+            expectedRevision: input.revision,
+            items: roadmap.items.map((item) =>
+              item === current ? { ...item, proof: input.proof } : item,
+            ),
+          },
+        })
+        .pipe(Effect.mapError(dispatchFailure));
+    }),
+  ),
   t3_submit_output: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { scope, threads } = yield* readCaller();

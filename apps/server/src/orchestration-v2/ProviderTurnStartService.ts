@@ -1,3 +1,4 @@
+import { roadmapContext, roadmapInstructions } from "./roadmap.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
 import {
   classifyCodexManagedError,
@@ -1756,7 +1757,8 @@ export const layer: Layer.Layer<
         session.driver === "codex" ||
         session.driver === "claudeAgent" ||
         session.providerSession.capabilities.turns.supportsNativeGoals === true;
-      const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
+      const goalCommand = goalDriver ? parseGoalCommand(providerMessage) : null;
+      const roadmap = roadmapContext(projection.thread.roadmap);
       const { promptText, promptAttachments, carriedSteerMessageIds } = yield* restartSteerPrompt({
         attempt,
         attempts: projection.attempts,
@@ -1766,9 +1768,11 @@ export const layer: Layer.Layer<
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       const userText =
-        run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
-          ? promptText
-          : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
+        goalCommand?.type === "set" && session.driver !== "codex" && roadmap !== ""
+          ? promptText + "\n\n" + roadmapInstructions
+          : run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
+            ? promptText
+            : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
       // A scheduled side session can leave the last visible answer outside the conversation we resume.
       const followUp = resumeSource ?? run;
       // An undelivered send stays in the retry handoff until a prompt reaches the provider.
@@ -1871,6 +1875,7 @@ export const layer: Layer.Layer<
               )).subagents,
             });
       const turnContext = [
+        slashCommand || goalCommand ? "" : roadmap,
         !compactionMessageIds().has(run.userMessageId) &&
         previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
           ? SERVER_FAILURE_INTERRUPT_NOTE

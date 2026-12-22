@@ -1,5 +1,6 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentId,
   ProjectId,
@@ -125,7 +126,7 @@ vi.mock(import("~/state/session"), async (importOriginal) => {
   const session = Atom.make(
     AsyncResult.success({
       authenticated: true,
-      scopes: [AuthSourceControlWriteScope],
+      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
       auth: {
         policy: "remote-reachable",
         bootstrapMethods: ["one-time-token"],
@@ -136,6 +137,8 @@ vi.mock(import("~/state/session"), async (importOriginal) => {
   );
   return {
     ...actual,
+    useEnvironmentScope: (_, scope) =>
+      scope === AuthOrchestrationOperateScope || scope === AuthSourceControlWriteScope,
     environmentSession: {
       ...actual.environmentSession,
       sessionStateAtom: (() => session) as never,
@@ -304,6 +307,7 @@ function Panel({
       }}
     >
       <ThreadDetailsPanel
+        roadmap={draftEnvMode === undefined ? null : undefined}
         anchor={fixture.anchor}
         handle={fixture.handle}
         environmentId={threadRef.environmentId}
@@ -410,6 +414,22 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     worktreePath: null,
     envMode: "worktree",
   });
+});
+
+it("opens a separate roadmap editor below the chat details", async () => {
+  using fixture = setup({ workspaceRoot: "/work/repo", folder: "/work/repo" });
+  await using _screen = await render(<Panel fixture={fixture} />);
+  const roadmap = page.getByRole("region", { name: "Roadmap" });
+  await expect.element(roadmap).toBeVisible();
+  const element = roadmap.element();
+  expect(element.getBoundingClientRect().top).toBeGreaterThan(
+    element.previousElementSibling!.getBoundingClientRect().bottom,
+  );
+  await page.getByRole("button", { name: "Add milestone" }).click();
+  await page.getByRole("textbox", { name: "Milestone" }).fill("Ship the release");
+  await page.getByRole("textbox", { name: "Done when" }).fill("Smoke tests pass");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Milestone" })).not.toBeInTheDocument();
 });
 
 it("names the Changes row's line counts in words for screen readers", async () => {
