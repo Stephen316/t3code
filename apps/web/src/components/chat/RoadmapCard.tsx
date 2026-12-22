@@ -46,15 +46,11 @@ export function RoadmapCard({
   const save = async (next: readonly RoadmapItem[]) => {
     if (!writable || busy || stale) return;
     setBusy(true);
-    try {
-      const result = await update({
-        environmentId,
-        input: { threadId, roadmap: { items: next, expectedRevision: revision } },
-      });
-      if (result._tag === "Success") setEditor(null);
-    } finally {
-      setBusy(false);
-    }
+    const result = await update({
+      environmentId,
+      input: { threadId, roadmap: { items: next, expectedRevision: revision } },
+    }).finally(() => setBusy(false));
+    if (result._tag === "Success") setEditor(null);
   };
   const selected = editor && items[editor.index];
   const move = (offset: number) => {
