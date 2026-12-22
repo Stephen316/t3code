@@ -391,9 +391,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  t3_roadmap_read: McpToolAccess.readsAsCaller((input) =>
+  t3_roadmap_read: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
-      const { projection } = yield* readThread();
+      const { projection } = yield* readThread(input.threadId);
       const roadmap = projection.thread.roadmap;
       return {
         roadmap:
@@ -403,9 +403,67 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       };
     }),
   ),
-  t3_roadmap_complete: McpToolAccess.actsAsCaller((input) =>
+  t3_roadmap_update: writesThread((input) =>
     Effect.gen(function* () {
-      const { projection, threads } = yield* readThread();
+      const { projection, threads } = yield* readThread(input.threadId);
+      const { roadmap, id } = projection.thread;
+      const invalid = (message: string) =>
+        new OrchestratorMcpFailure({ code: "invalid_request", message });
+      if ((roadmap?.revision ?? null) !== input.revision) {
+        return yield* invalid("Roadmap changed. Read it again before updating.");
+      }
+      const items = [...(roadmap?.items ?? [])];
+      const revision = yield* newCommandId();
+      if (input.action === "add") {
+        if (!input.title || items.length >= 50)
+          return yield* invalid("Provide a title and keep the roadmap at 50 milestones or fewer.");
+        items.push({
+          id: revision,
+          title: input.title,
+          criteria: input.criteria ?? "",
+          proof: null,
+        });
+      } else {
+        const index = items.findIndex((item) => item.id === input.itemId);
+        const item = items[index];
+        if (!item) return yield* invalid("Supply an existing milestone itemId.");
+        switch (input.action) {
+          case "edit": {
+            const title = input.title ?? item.title;
+            const criteria = input.criteria ?? item.criteria;
+            if (title === item.title && criteria === item.criteria)
+              return yield* invalid("Change the title or criteria.");
+            items[index] = { ...item, title, criteria, proof: null };
+            break;
+          }
+          case "move":
+            if (input.position === undefined || input.position > items.length)
+              return yield* invalid("Supply a position between 1 and the number of milestones.");
+            items.splice(index, 1);
+            items.splice(input.position - 1, 0, item);
+            break;
+          case "delete":
+            items.splice(index, 1);
+            break;
+          case "reopen":
+            items[index] = { ...item, proof: null };
+            break;
+        }
+      }
+      yield* threads
+        .dispatch({
+          type: "thread.metadata.update",
+          threadId: id,
+          commandId: revision,
+          roadmap: { expectedRevision: input.revision, items },
+        })
+        .pipe(Effect.mapError(dispatchFailure));
+      return { roadmap: { revision, items } };
+    }),
+  ),
+  t3_roadmap_complete: writesThread((input) =>
+    Effect.gen(function* () {
+      const { projection, threads } = yield* readThread(input.threadId);
       const { roadmap, id } = projection.thread;
       const current = roadmap?.items.find((item) => item.proof === null);
       if (!roadmap || !current || roadmap.revision !== input.revision) {

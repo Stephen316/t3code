@@ -1,4 +1,5 @@
 import {
+  RoadmapItem,
   ThreadRoadmap,
   OrchestratorMcpEnvironmentTarget,
   ScheduledTaskId,
@@ -279,30 +280,51 @@ const SubmitOutputTool = Tool.make("t3_submit_output", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const roadmapTarget = {
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  threadId: Schema.optional(ThreadId),
+};
+
 const ReadRoadmap = Tool.make("t3_roadmap_read", {
   ...commandTool,
-  description: "Read this chat's user-defined roadmap. The first item without proof is current.",
-  parameters: Schema.Struct({ unfinishedOnly: Schema.optional(Schema.Boolean) }),
+  description:
+    "Read a chat's roadmap. Outside clients must supply threadId. The first item without proof is current.",
+  parameters: Schema.Struct({ ...roadmapTarget, unfinishedOnly: Schema.optional(Schema.Boolean) }),
   success: Schema.Struct({ roadmap: Schema.NullOr(ThreadRoadmap) }),
 })
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(Tool.Destructive, false);
+
+const UpdateRoadmap = Tool.make("t3_roadmap_update", {
+  ...commandTool,
+  description:
+    "Manage milestones only when requested. Outside clients must supply threadId. Read first and pass revision (null for a new roadmap). Add requires title. Other actions require itemId. Move uses one-based position. Editing wording reopens the item. Use t3_roadmap_complete for verified progress.",
+  parameters: Schema.Struct({
+    ...roadmapTarget,
+    revision: Schema.NullOr(ThreadRoadmap.fields.revision),
+    action: Schema.Literals(["add", "edit", "move", "delete", "reopen"]),
+    itemId: Schema.optional(RoadmapItem.fields.id),
+    title: Schema.optional(RoadmapItem.fields.title),
+    criteria: Schema.optional(RoadmapItem.fields.criteria),
+    position: Schema.optional(PositiveInt),
+  }),
+  success: Schema.Struct({ roadmap: ThreadRoadmap }),
+}).annotate(Tool.Destructive, true);
 
 const CompleteRoadmap = Tool.make("t3_roadmap_complete", {
   ...commandTool,
   description:
-    "Complete only the current milestone in this chat after verifying its criteria. Supply the revision you worked from and concrete proof.",
+    "Complete only the current milestone after verifying its criteria. Supply the revision you worked from and concrete proof. Outside clients must supply threadId.",
   parameters: Schema.Struct({
+    ...roadmapTarget,
     revision: ThreadRoadmap.fields.revision,
     proof: TrimmedNonEmptyString.check(Schema.isMaxLength(500)),
   }),
-})
-  .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+}).annotate(Tool.Destructive, false);
 
 export const ThreadToolkit = Toolkit.make(
   ReadRoadmap,
+  UpdateRoadmap,
   CompleteRoadmap,
   ScheduledTaskRunTool,
   ThreadSearchTool,
