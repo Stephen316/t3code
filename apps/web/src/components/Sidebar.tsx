@@ -159,7 +159,7 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -1423,6 +1423,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         projectGroups.indexOf(target),
       );
     setDraggedProjectKey(null);
+    // Dragging is how manual order starts: keep the order the user just made.
+    if (!manualProjectOrder) {
+      void updateClientSettings({ sidebarProjectSortOrder: "manual" });
+      toastManager.add({
+        type: "info",
+        title: gt`Projects now sort manually`,
+        description: gt`Change this in Settings under Project order.`,
+      });
+    }
   });
   const startThreadInProjectFolder = useStableCallback(
     (group: SidebarProjectSnapshot, subprojectId?: string) => {
@@ -4555,9 +4564,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 group={folder.group}
                                 collapsed={folder.collapsed}
                                 hiddenThreads={folder.hiddenThreads}
-                                onDragProject={
-                                  manualProjectOrder ? setDraggedProjectKey : undefined
-                                }
+                                onDragProject={setDraggedProjectKey}
                                 draggedProject={draggedProject}
                                 onDropProject={dropProject}
                                 onToggle={toggleProjectFolder}
