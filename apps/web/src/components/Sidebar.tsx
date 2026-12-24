@@ -1403,7 +1403,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     },
   );
-  const { canPinProjectGroup: canPinProject, setProjectGroupPinned } = useProjectPin();
+  const {
+    canPinProjectGroup: canPinProject,
+    setProjectGroupPinned,
+    setProjectGroupArchived,
+  } = useProjectPin();
   const [draggedProjectKey, setDraggedProjectKey] = useState<string | null>(null);
   const draggedProject =
     draggedProjectKey === null
@@ -1522,6 +1526,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              ...(canPinProject(group)
+                ? [
+                    {
+                      id: group.archived ? "unarchive" : "archive",
+                      label: group.archived ? gt`Unarchive project` : gt`Archive project`,
+                      icon: "archive",
+                      separatorBefore: true,
+                    },
+                  ]
+                : []),
             ],
             position,
             source,
@@ -1541,6 +1555,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
+            return;
+          case "archive":
+          case "unarchive":
+            setProjectGroupArchived(group, clicked.value === "archive");
             return;
         }
       })();

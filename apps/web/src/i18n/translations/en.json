@@ -7749,6 +7749,8 @@
   "a5c510be6394cee8": "All threads",
   "7f1ecb85ce32596b": "Failed to copy branch",
   "373e4ba119612e4e": "Failed to copy thread ID",
+  "631cdfb02e12bd33": "Unarchive project",
+  "d0d71d3cd006e0d1": "Archive project",
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
