@@ -139,7 +139,7 @@ export function ThreadDetailsCard({
       data-thread-details-card
     >
       <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement} className="grid gap-2">
+        <div ref={setContentElement} className="grid grid-cols-1 gap-2">
           <div className="dropdown-glass rounded-2xl" onContextMenu={onContextMenu}>
             {children(density)}
           </div>
