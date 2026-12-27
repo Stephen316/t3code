@@ -107,14 +107,14 @@ export function RoadmapCard({
             <label className="grid gap-1">
               <span className="flex justify-between gap-2">
                 <span>{gt`Milestone`}</span>
-                <span className="text-muted-foreground">{gt`Maximum ${{ count: 200 }} characters`}</span>
+                <span className="text-muted-foreground">{gt`Maximum ${{ count: 50 }} characters`}</span>
               </span>
               <Input
                 size="compact"
                 name="title"
                 required
                 pattern=".*\S.*"
-                maxLength={200}
+                maxLength={50}
                 aria-label={gt`Milestone`}
                 placeholder={gt`Milestone`}
                 defaultValue={selected?.title}

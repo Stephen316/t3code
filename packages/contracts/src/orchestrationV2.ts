@@ -593,8 +593,11 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+export const RoadmapHeading = TrimmedNonEmptyString.check(Schema.isMaxLength(50));
+
 export const RoadmapItem = Schema.Struct({
   id: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  // Older saved roadmaps can contain longer headings. Apply the tighter limit on writes.
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
   criteria: Schema.String.check(Schema.isMaxLength(500)),
   proof: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(500))),
@@ -607,7 +610,9 @@ export const ThreadRoadmap = Schema.Struct({
 export type ThreadRoadmap = typeof ThreadRoadmap.Type;
 export const RoadmapUpdate = Schema.Struct({
   expectedRevision: Schema.NullOr(CommandId),
-  items: ThreadRoadmap.fields.items,
+  items: Schema.Array(Schema.Struct({ ...RoadmapItem.fields, title: RoadmapHeading })).check(
+    Schema.isMaxLength(50),
+  ),
 });
 
 export const OrchestrationV2AppThread = Schema.Struct({

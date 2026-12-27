@@ -15,6 +15,8 @@ import {
   TurnItemId,
 } from "./index.ts";
 import {
+  RoadmapItem,
+  RoadmapUpdate,
   latestProviderTurnForAttempt,
   repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
@@ -28,6 +30,9 @@ import {
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
+
+const decodeRoadmapUpdate = Schema.decodeUnknownSync(RoadmapUpdate);
+const decodeRoadmapItem = Schema.decodeSync(RoadmapItem);
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 
@@ -701,4 +706,18 @@ describe("thread stream text-delta contract", () => {
       acceptTextDeltas: true,
     });
   });
+});
+
+it("limits new roadmap headings to 50 characters while preserving older saved headings", () => {
+  const item = { id: "milestone", title: "a".repeat(50), criteria: "b".repeat(500), proof: null };
+  const update = { expectedRevision: null, items: [item] };
+  expect(decodeRoadmapUpdate(update)).toEqual(update);
+  expect(() =>
+    decodeRoadmapUpdate({ ...update, items: [{ ...item, title: "a".repeat(51) }] }),
+  ).toThrow();
+  expect(() =>
+    decodeRoadmapUpdate({ ...update, items: [{ ...item, criteria: "b".repeat(501) }] }),
+  ).toThrow();
+  const legacy = { ...item, title: "a".repeat(200) };
+  expect(decodeRoadmapItem(legacy)).toEqual(legacy);
 });

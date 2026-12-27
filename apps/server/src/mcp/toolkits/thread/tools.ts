@@ -1,5 +1,6 @@
 import {
   RoadmapItem,
+  RoadmapHeading,
   ThreadRoadmap,
   OrchestratorMcpEnvironmentTarget,
   ScheduledTaskId,
@@ -304,7 +305,7 @@ const UpdateRoadmap = Tool.make("t3_roadmap_update", {
     revision: Schema.NullOr(ThreadRoadmap.fields.revision),
     action: Schema.Literals(["add", "edit", "move", "delete", "reopen"]),
     itemId: Schema.optional(RoadmapItem.fields.id),
-    title: Schema.optional(RoadmapItem.fields.title),
+    title: Schema.optional(RoadmapHeading),
     criteria: Schema.optional(RoadmapItem.fields.criteria),
     position: Schema.optional(PositiveInt),
   }),
