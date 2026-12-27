@@ -73,7 +73,7 @@ export function RoadmapCard({
             size="icon-xs"
             variant="ghost-muted"
             aria-label={gt`Add milestone`}
-            disabled={busy || editor !== null || items.length >= 50}
+            disabled={busy || editor !== null}
             onClick={() => setEditor({ index: items.length, revision })}
           >
             <PlusIcon />

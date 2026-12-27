@@ -605,14 +605,12 @@ export const RoadmapItem = Schema.Struct({
 export type RoadmapItem = typeof RoadmapItem.Type;
 export const ThreadRoadmap = Schema.Struct({
   revision: CommandId,
-  items: Schema.Array(RoadmapItem).check(Schema.isMaxLength(50)),
+  items: Schema.Array(RoadmapItem),
 });
 export type ThreadRoadmap = typeof ThreadRoadmap.Type;
 export const RoadmapUpdate = Schema.Struct({
   expectedRevision: Schema.NullOr(CommandId),
-  items: Schema.Array(Schema.Struct({ ...RoadmapItem.fields, title: RoadmapHeading })).check(
-    Schema.isMaxLength(50),
-  ),
+  items: Schema.Array(Schema.Struct({ ...RoadmapItem.fields, title: RoadmapHeading })),
 });
 
 export const OrchestrationV2AppThread = Schema.Struct({

@@ -415,8 +415,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const items = [...(roadmap?.items ?? [])];
       const revision = yield* newCommandId();
       if (input.action === "add") {
-        if (!input.title || items.length >= 50)
-          return yield* invalid("Provide a title and keep the roadmap at 50 milestones or fewer.");
+        if (!input.title) return yield* invalid("Provide a title.");
         items.push({
           id: revision,
           title: input.title,

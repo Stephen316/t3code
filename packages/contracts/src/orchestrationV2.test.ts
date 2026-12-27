@@ -721,3 +721,13 @@ it("limits new roadmap headings to 50 characters while preserving older saved he
   const legacy = { ...item, title: "a".repeat(200) };
   expect(decodeRoadmapItem(legacy)).toEqual(legacy);
 });
+
+it("accepts roadmaps with more than 50 milestones", () => {
+  const items = Array.from({ length: 51 }, (_, index) => ({
+    id: `milestone-${index}`,
+    title: `Milestone ${index}`,
+    criteria: "",
+    proof: null,
+  }));
+  expect(decodeRoadmapUpdate({ expectedRevision: null, items }).items).toHaveLength(51);
+});
