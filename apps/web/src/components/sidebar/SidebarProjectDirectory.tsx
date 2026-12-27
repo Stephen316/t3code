@@ -65,10 +65,11 @@ export function SidebarProjectDirectory({
               const count = counts.get(`${ref.environmentId}:${ref.projectId}`);
               return {
                 live: sum.live + (count?.live ?? 0),
+                waiting: sum.waiting + (count?.waiting ?? 0),
                 complete: sum.complete + (count?.complete ?? 0),
               };
             },
-            { live: 0, complete: 0 },
+            { live: 0, waiting: 0, complete: 0 },
           );
           return (
             <li key={project.projectKey}>
@@ -84,10 +85,15 @@ export function SidebarProjectDirectory({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{project.displayName}</span>
-                  {totals.live > 0 || totals.complete > 0 ? (
+                  {totals.live > 0 || totals.waiting > 0 || totals.complete > 0 ? (
                     <span className="mt-1 flex gap-3 text-xs">
                       {totals.live > 0 ? (
                         <span className="text-info">{gt`${{ count: totals.live }} live`}</span>
+                      ) : null}
+                      {totals.waiting > 0 ? (
+                        <span className="text-sidebar-muted-foreground">
+                          {gt`${{ count: totals.waiting }} waiting`}
+                        </span>
                       ) : null}
                       {totals.complete > 0 ? (
                         <span className="text-success">
