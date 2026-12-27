@@ -21,6 +21,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 
 export function RoadmapCard({
   threadRef,
@@ -103,24 +104,37 @@ export function RoadmapCard({
               void save(next);
             }}
           >
-            <Input
-              size="compact"
-              name="title"
-              required
-              pattern=".*\S.*"
-              maxLength={200}
-              aria-label={gt`Milestone`}
-              placeholder={gt`Milestone`}
-              defaultValue={selected?.title}
-            />
-            <Input
-              size="compact"
-              name="criteria"
-              maxLength={500}
-              aria-label={gt`Done when`}
-              placeholder={gt`Done when`}
-              defaultValue={selected?.criteria}
-            />
+            <label className="grid gap-1">
+              <span className="flex justify-between gap-2">
+                <span>{gt`Milestone`}</span>
+                <span className="text-muted-foreground">{gt`Maximum ${{ count: 200 }} characters`}</span>
+              </span>
+              <Input
+                size="compact"
+                name="title"
+                required
+                pattern=".*\S.*"
+                maxLength={200}
+                aria-label={gt`Milestone`}
+                placeholder={gt`Milestone`}
+                defaultValue={selected?.title}
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="flex justify-between gap-2">
+                <span>{gt`Done when`}</span>
+                <span className="text-muted-foreground">{gt`Maximum ${{ count: 500 }} characters`}</span>
+              </span>
+              <Textarea
+                size="sm"
+                rows={3}
+                name="criteria"
+                maxLength={500}
+                aria-label={gt`Done when`}
+                placeholder={gt`Done when`}
+                defaultValue={selected?.criteria}
+              />
+            </label>
             {stale && <p role="alert">{gt`Roadmap changed. Cancel and reopen to edit.`}</p>}
             <div className="flex flex-wrap items-center gap-1">
               {selected && (
@@ -211,7 +225,12 @@ export function RoadmapCard({
                     >
                       {item.title}
                     </button>
-                    {item.criteria && <p className="text-muted-foreground">{item.criteria}</p>}
+                    {item.criteria && (
+                      <details className="text-muted-foreground">
+                        <summary className="cursor-pointer">{gt`Done when`}</summary>
+                        <p className="whitespace-pre-wrap">{item.criteria}</p>
+                      </details>
+                    )}
                     {item.proof && (
                       <details className="text-muted-foreground">
                         <summary className="cursor-pointer">{gt`Proof`}</summary>
