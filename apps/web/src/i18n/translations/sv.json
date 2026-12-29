@@ -9527,6 +9527,12 @@
     }
   ],
   "1b1131295f62c44c": "Leverantörsprocessen finns inte längre. Avbryt eller starta om undertråden för att svara.",
+  "47b092ed6a1c487b": "Standardmiljö",
+  "a8dedbef6cec188a": "Öppnar Codex i en ny terminal. Molnsessioner använder egna filer utan lokala ändringar.",
+  "e9e31fed1ec28aba": "Miljö-ID för en ny session",
+  "39f4b0f3f7460aa6": "Ange ett miljö-ID utan mellanslag eller specialtecken för skalet.",
+  "dcfda03221bf087f": "Återuppta session",
+  "8f26e3a2605b17dc": "Ny session",
   "410ca2b79a82f31f": [
     "Kunde inte läsa in utdata: ",
     {

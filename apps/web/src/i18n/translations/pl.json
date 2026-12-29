@@ -10559,6 +10559,12 @@
     }
   ],
   "1b1131295f62c44c": "Proces dostawcy zniknął. Przerwij albo uruchom ponownie wątek podrzędny, aby odpowiedzieć.",
+  "47b092ed6a1c487b": "Środowisko domyślne",
+  "a8dedbef6cec188a": "Otwiera Codex w nowym terminalu. Sesje w chmurze używają własnych plików bez zmian lokalnych.",
+  "e9e31fed1ec28aba": "Identyfikator środowiska nowej sesji",
+  "39f4b0f3f7460aa6": "Wpisz identyfikator bez spacji i znaków specjalnych powłoki.",
+  "dcfda03221bf087f": "Wznów sesję",
+  "8f26e3a2605b17dc": "Nowa sesja",
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
     {

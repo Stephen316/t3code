@@ -3967,6 +3967,12 @@ export default function ChatView(props: ChatViewProps) {
     runShellCommand: runSideChatShellCommandStable,
   };
 
+  const launchCodexCloud = useStableCallback((command: string) => {
+    void runProjectScriptStable(
+      { id: "codex-cloud", name: "Codex Cloud", command, icon: "play", runOnWorktreeCreate: false },
+      { preferNewTerminal: true, rememberAsLastInvoked: false, shellHistory: "preserve" },
+    );
+  });
   if (!activeThread) {
     return embedded ? null : <NoActiveThreadState />;
   }
@@ -4040,6 +4046,7 @@ export default function ChatView(props: ChatViewProps) {
     rightPanelAvailable: activeProject !== null,
     rightPanelOpen,
     rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
+    ...(canOperateTerminal && activeProject ? { onLaunchCodexCloud: launchCodexCloud } : {}),
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,

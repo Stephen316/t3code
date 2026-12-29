@@ -9428,6 +9428,12 @@
     }
   ],
   "1b1131295f62c44c": "Provider process is gone. Interrupt or restart the child thread to respond.",
+  "47b092ed6a1c487b": "Default environment",
+  "a8dedbef6cec188a": "Opens Codex in a new terminal. Cloud sessions use their own files and won’t include local edits.",
+  "e9e31fed1ec28aba": "Environment ID for a new session",
+  "39f4b0f3f7460aa6": "Enter an environment ID without spaces or shell characters.",
+  "dcfda03221bf087f": "Resume session",
+  "8f26e3a2605b17dc": "New session",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
     {

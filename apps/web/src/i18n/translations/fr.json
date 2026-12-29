@@ -9633,6 +9633,12 @@
     }
   ],
   "1b1131295f62c44c": "Le processus du fournisseur n’existe plus. Interrompez ou redémarrez le fil enfant pour répondre.",
+  "47b092ed6a1c487b": "Environnement par défaut",
+  "a8dedbef6cec188a": "Ouvre Codex dans un nouveau terminal. Les sessions cloud utilisent leurs propres fichiers sans les modifications locales.",
+  "e9e31fed1ec28aba": "ID d’environnement de la nouvelle session",
+  "39f4b0f3f7460aa6": "Saisissez un ID sans espaces ni caractères spéciaux du shell.",
+  "dcfda03221bf087f": "Reprendre une session",
+  "8f26e3a2605b17dc": "Nouvelle session",
   "410ca2b79a82f31f": [
     "Impossible de charger la sortie : ",
     {

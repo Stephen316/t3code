@@ -17,6 +17,7 @@ import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CodexCloudLauncher } from "./CodexCloudLauncher";
 import { ChatGridToggle } from "./ChatGridToggle";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
 
@@ -39,6 +40,7 @@ export interface PanelLayoutControlsProps {
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
   rightPanelUnavailableLabel?: string;
+  onLaunchCodexCloud?: (command: string) => void;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -60,6 +62,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelOpen,
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
+  onLaunchCodexCloud,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
@@ -104,6 +107,9 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     >
       {showChatGridControl ? <ChatGridToggle /> : null}
       {showThreadPanelControl ? threadPanelControl : null}
+      {showTerminalControl && onLaunchCodexCloud && (
+        <CodexCloudLauncher onLaunch={onLaunchCodexCloud} />
+      )}
       {showTerminalControl ? (
         <SharedTooltipTrigger
           render={<span className="flex shrink-0" />}

@@ -9611,6 +9611,12 @@
     }
   ],
   "1b1131295f62c44c": "O processo do provedor não existe mais. Interrompa ou reinicie a thread filha para responder.",
+  "47b092ed6a1c487b": "Ambiente padrão",
+  "a8dedbef6cec188a": "Abre o Codex em um novo terminal. As sessões na nuvem usam arquivos próprios sem alterações locais.",
+  "e9e31fed1ec28aba": "ID do ambiente da nova sessão",
+  "39f4b0f3f7460aa6": "Digite um ID sem espaços nem caracteres especiais do shell.",
+  "dcfda03221bf087f": "Retomar sessão",
+  "8f26e3a2605b17dc": "Nova sessão",
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
     {

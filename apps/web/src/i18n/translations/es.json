@@ -9571,6 +9571,12 @@
     }
   ],
   "1b1131295f62c44c": "El proceso del proveedor ya no existe. Interrumpe o reinicia el hilo secundario para responder.",
+  "47b092ed6a1c487b": "Entorno predeterminado",
+  "a8dedbef6cec188a": "Abre Codex en una terminal nueva. Las sesiones en la nube usan archivos propios sin los cambios locales.",
+  "e9e31fed1ec28aba": "ID del entorno para la nueva sesión",
+  "39f4b0f3f7460aa6": "Introduce un ID sin espacios ni caracteres especiales del shell.",
+  "dcfda03221bf087f": "Reanudar sesión",
+  "8f26e3a2605b17dc": "Nueva sesión",
   "410ca2b79a82f31f": [
     "No se pudo cargar la salida: ",
     {

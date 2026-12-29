@@ -9657,6 +9657,12 @@
     }
   ],
   "1b1131295f62c44c": "Der Anbieterprozess ist beendet. Unterbrich den untergeordneten Thread oder starte ihn neu, um zu antworten.",
+  "47b092ed6a1c487b": "Standardumgebung",
+  "a8dedbef6cec188a": "Öffnet Codex in einem neuen Terminal. Cloud-Sitzungen verwenden eigene Dateien ohne lokale Änderungen.",
+  "e9e31fed1ec28aba": "Umgebungs-ID für eine neue Sitzung",
+  "39f4b0f3f7460aa6": "Gib eine ID ohne Leerzeichen oder Shell-Sonderzeichen ein.",
+  "dcfda03221bf087f": "Sitzung fortsetzen",
+  "8f26e3a2605b17dc": "Neue Sitzung",
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
