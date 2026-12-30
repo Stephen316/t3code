@@ -4,85 +4,115 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeReadline from "node:readline";
 
 const model = { modelId: "codex-cloud", name: "Codex Cloud" };
+const terraHigh = { modelId: "gpt-6.1-terra-high", name: "GPT-6.1 Terra High" };
+const availableModels = [model, terraHigh];
 const sessions = new Map();
 const send = (payload) =>
   process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...payload }) + "\n");
 
 async function prompt(session, { sessionId, prompt }) {
-  if (session.child) throw new Error("Cloud task already running");
+  if (session.cancel) throw new Error("Cloud task already running");
   if (!prompt.length || prompt.some((block) => block.type !== "text")) {
     throw new Error("Codex Cloud delegation requires a text task");
   }
   const args = ["exec"];
   if (session.thread) args.push("resume");
   args.push("--cloud", "--json", "--skip-git-repo-check");
+  if (session.modelId === terraHigh.modelId)
+    args.push("--model", "gpt-6.1-terra", "--effort", "high");
   if (session.thread) args.push(session.thread);
   else if (process.env.T3_CLOUD_ENV_ID) args.push("--env", process.env.T3_CLOUD_ENV_ID);
   args.push("-");
+  const task = prompt.map((block) => block.text).join("\n\n");
   const child = NodeChildProcess.spawn("codex", args, { cwd: session.cwd, stdio: "pipe" });
-  session.child = child;
-  session.cancelled = false;
   let diagnostic = "";
   let completed = false;
-  let answer = false;
-  const exit = new Promise((resolve) => {
-    child.once("error", (error) => {
-      diagnostic = error.message;
-      resolve(-1);
-    });
-    child.once("close", resolve);
-  });
-  child.stderr.setEncoding("utf8").on("data", (chunk) => {
-    diagnostic = (diagnostic + chunk).slice(-2000);
-  });
-  child.stdin.on("error", (error) => {
+  let cancelled = false;
+  let failed = false;
+  let killTimer;
+  const answers = [];
+  const closed = new Promise((resolve) => child.once("close", resolve));
+  const stop = (signal) => {
+    if (killTimer) return;
+    killTimer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      child.stdout.destroy();
+      child.stderr.destroy();
+      child.stdin.destroy();
+    }, 2000);
+    child.kill(signal);
+  };
+  session.cancel = () => {
+    cancelled = true;
+    stop("SIGINT");
+  };
+  const fail = (error) => {
+    if (failed || cancelled) return;
+    failed = true;
     diagnostic = error.message;
+    stop("SIGTERM");
+  };
+  child.on("error", fail);
+  child.stdin.on("error", fail);
+  child.stderr.on("error", fail);
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    if (!failed) diagnostic = (diagnostic + chunk).slice(-2000);
   });
-  child.stdin.end(prompt.map((block) => block.text).join("\n\n"));
-  try {
-    for await (const line of NodeReadline.createInterface({ input: child.stdout })) {
-      if (!line.trim() || session.cancelled) continue;
+  const lines = NodeReadline.createInterface({ input: child.stdout });
+  lines.on("error", fail);
+  lines.on("line", (line) => {
+    if (!line.trim() || cancelled || failed) return;
+    try {
       const event = JSON.parse(line);
       if (event.type === "thread.started") session.thread = event.thread_id;
       if (event.type === "turn.completed") completed = true;
-      if (event.type === "turn.failed" || event.type === "error") {
-        diagnostic = event.error?.message ?? event.message ?? diagnostic;
+      if (event.type === "turn.failed") {
+        fail(new Error(event.error?.message ?? "Codex Cloud turn failed"));
       }
-      if (event.type === "item.completed" && event.item.type === "agent_message") {
-        const text = event.item.text;
-        if (!text) continue;
-        send({
-          method: "session/update",
-          params: {
-            sessionId,
-            update: {
-              sessionUpdate: "agent_message_chunk",
-              content: { type: "text", text: (answer ? "\n\n" : "") + text },
-            },
-          },
-        });
-        answer = true;
+      if (event.type === "error") diagnostic = event.message ?? diagnostic;
+      if (
+        event.type === "item.completed" &&
+        event.item.type === "agent_message" &&
+        event.item.phase === "final_answer" &&
+        event.item.text?.trim()
+      ) {
+        answers.push(event.item.text);
       }
+    } catch (error) {
+      fail(error);
     }
-    const code = await exit;
-    if (session.cancelled) return { stopReason: "cancelled" };
-    if (code !== 0 || !completed || !answer) {
-      throw new Error(diagnostic || "Codex Cloud ended without an answer");
+  });
+  try {
+    child.stdin.end(task);
+    const code = await closed;
+    if (cancelled) return { stopReason: "cancelled" };
+    if (failed || code !== 0 || !completed || !answers.length) {
+      throw new Error(diagnostic || "Codex Cloud ended without a final answer");
     }
+    send({
+      method: "session/update",
+      params: {
+        sessionId,
+        update: {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: answers.join("\n\n") },
+        },
+      },
+    });
     return { stopReason: "end_turn" };
   } finally {
-    if (child.exitCode === null && !child.killed) child.kill();
-    session.child = null;
+    if (child.exitCode === null && child.signalCode === null && child.pid) stop("SIGTERM");
+    await closed;
+    clearTimeout(killTimer);
+    lines.close();
+    session.cancel = null;
   }
 }
 
 async function handle({ id, method, params }) {
   const session = sessions.get(params?.sessionId);
   if (method === "session/cancel") {
-    if (session?.child) {
-      session.cancelled = true;
-      session.child.kill("SIGINT");
-    }
+    session?.cancel?.();
     return;
   }
   if (id === undefined) return;
@@ -99,13 +129,20 @@ async function handle({ id, method, params }) {
         break;
       case "session/new": {
         const sessionId = NodeCrypto.randomUUID();
-        sessions.set(sessionId, { cwd: params.cwd });
-        result = { sessionId, models: { currentModelId: model.modelId, availableModels: [model] } };
+        sessions.set(sessionId, { cwd: params.cwd, modelId: model.modelId });
+        result = { sessionId, models: { currentModelId: model.modelId, availableModels } };
         break;
       }
       case "session/set_model":
-        if (!session || params.modelId !== model.modelId)
+        if (!session || !availableModels.some((entry) => entry.modelId === params.modelId))
           throw new Error("Unknown Cloud session or model");
+        if (session.modelId !== params.modelId) {
+          if (session.cancel) throw new Error("Cannot change models during a Cloud task");
+          if (session.thread && params.modelId === model.modelId) {
+            throw new Error("Start a new Cloud session to return to the default model");
+          }
+          session.modelId = params.modelId;
+        }
         result = {};
         break;
       case "session/prompt":
@@ -131,5 +168,5 @@ input.on("line", (line) => {
   }
 });
 input.on("close", () => {
-  for (const session of sessions.values()) session.child?.kill();
+  for (const session of sessions.values()) session.cancel?.();
 });
