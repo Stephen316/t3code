@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";

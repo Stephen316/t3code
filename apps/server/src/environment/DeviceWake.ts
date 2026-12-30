@@ -1,4 +1,5 @@
-import { DeviceWakeError, EnvironmentId } from "@t3tools/contracts";
+import { DeviceWakeError } from "@t3tools/contracts/deviceWake";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";

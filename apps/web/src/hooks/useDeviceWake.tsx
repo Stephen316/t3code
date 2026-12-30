@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useGT } from "gt-react";
 import { flushSync } from "react-dom";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { wakeAndWaitForDevice } from "@t3tools/client-runtime/connection";
 import { useEnvironments, readEnvironment } from "../state/environments";
 import { serverEnvironment } from "../state/server";

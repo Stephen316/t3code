@@ -10,9 +10,9 @@ import {
   escapeAsterisksOutsideMath,
   markdownReferenceDefinitions,
   wordsHast,
+  wordsBlocks,
   type WordsHastOptions,
 } from "./wordsHast";
-import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 
 const ASSISTANT: WordsHastOptions = {
   math: false,
@@ -433,7 +433,9 @@ describe("wordsHast", () => {
         kind: "reference" as const,
       }));
     const html = wordsHtml("See #12 and `#13`.\n\n![shot](/api/attachments/1)", {
-      extensions: { changeRequest: { repositoryUrl: "https://forge.dev/o/r", autolinks } },
+      extensions: {
+        changeRequest: { provider: "github", url: "https://forge.dev/o/r/pull/1", autolinks },
+      },
     });
     expect(html).toContain(
       '<a href="https://forge.dev/o/r/pull/12" data-pull-request-autolink="reference">#12</a>',
@@ -631,6 +633,14 @@ describe("chunked footnote references", () => {
     const rendered = Array.from(html.matchAll(/href="#user-content-fn-(\d+)"/g), (m) =>
       labels.get(m[1]),
     );
-    expect(splitMarkdown(text).footnotes?.chunkRefs.flat()).toEqual(rendered);
+    const document = wordsBlocks(text, true);
+    const chunked = document.blocks
+      .map((_, index) => toHtml(document.hast(index, index + 1, true)))
+      .join("\n");
+    expect(
+      Array.from(chunked.matchAll(/href="#user-content-fn-(\d+)"/g), (match) =>
+        labels.get(match[1]),
+      ),
+    ).toEqual(rendered);
   });
 });

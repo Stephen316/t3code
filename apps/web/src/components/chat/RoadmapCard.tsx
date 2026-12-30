@@ -1,10 +1,7 @@
 import { randomUUID } from "../../lib/utils";
-import {
-  AuthOrchestrationOperateScope,
-  type RoadmapItem,
-  type ScopedThreadRef,
-  type ThreadRoadmap,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type RoadmapItem, type ThreadRoadmap } from "@t3tools/contracts/orchestrationV2";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import {
   ArrowDownIcon,
