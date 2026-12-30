@@ -36,6 +36,7 @@ export type VisibleThreadListThread = Pick<
 > & {
   readonly projectId: string;
   readonly handoff?: EnvironmentThreadShell["handoff"];
+  readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"];
 };
 
 export interface FilterVisibleThreadListOptions {
@@ -81,8 +82,8 @@ export function createMemoizedSettledThreadSorter<
 }
 
 /**
- * Visible threads for a thread list: unarchived, not shown under a listed parent
- * (subagents, side chats, or delegated tasks in `delegatedUnderParent`), within
+ * Visible threads for a thread list: unarchived, excluding subagents, side chats,
+ * and delegated tasks, within
  * the optional environment/project scope, and without departed handoff copies
  * whose continuation is also listed.
  */
@@ -96,6 +97,7 @@ export function filterVisibleThreadListThreads<T extends VisibleThreadListThread
   const listed = threads.filter(
     (thread) =>
       thread.archivedAt === null &&
+      thread.delegatedFrom == null &&
       !isShownUnderParent(
         { environmentId: thread.environmentId, threadId: thread.id },
         thread.lineage,
