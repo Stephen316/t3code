@@ -1,3 +1,5 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -50,6 +52,9 @@ it.each([
   ["default account resets first", "2026-01-03T00:00:00.000Z", "2026-01-07T00:00:00.000Z"],
   ["second account resets first", "2026-01-07T00:00:00.000Z", "2026-01-03T00:00:00.000Z"],
 ])("popover badges match the model picker when the %s", async (_, defaultReset, secondReset) => {
+  const saved = getClientSettings();
+  using _preferences = { [Symbol.dispose]: () => __setClientSettingsForTests(saved) };
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, usageLimitsShowUsed: false });
   const providers = [
     claude("claudeAgent", 88, defaultReset),
     claude("claudeAgent_2", 0, secondReset),

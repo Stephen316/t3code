@@ -93,7 +93,7 @@ export function toggleSelectAllThreads(
 }
 
 /** The selected keys that are available, in selection order. The same set when all of them are. */
-export function availableSelectedKeys(
+function availableSelectedKeys(
   selectedKeys: ReadonlySet<string>,
   availableKeys: ReadonlySet<string>,
 ): ReadonlySet<string> {
