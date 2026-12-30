@@ -69,9 +69,8 @@ const isChildRunLive = (thread: Pick<OrchestrationV2ThreadShell, "activityRunSta
 
 /**
  * Whether a thread shows under its parent rather than in thread lists: a
- * subagent, a side chat, or a task a linked environment delegated here whose parent the
- * client lists (`delegatedUnderParent`, by thread key). A task whose parent
- * the client cannot list stays in the lists, so its work is never out of reach.
+ * subagent, a side chat, or a delegated task (`delegatedUnderParent`, by thread
+ * key). Delegated tasks stay under their parent even when it is not loaded.
  */
 export function isShownUnderParent(
   ref: ScopedThreadRef,
@@ -126,7 +125,7 @@ export function movedThreadCopyKeys(
   return copies;
 }
 
-// Subagents, side chats and tasks delegated from a listed parent have no list row,
+// Subagents, side chats and delegated tasks have no list row,
 // so an open one is represented by its nearest listed ancestor. A broken chain
 // (missing or archived parent, cycle) resolves to the thread itself, which then matches no row.
 export function resolveListedAncestorThreadRef(
@@ -153,7 +152,7 @@ export function resolveListedAncestorThreadRef(
         environmentId: thread.delegatedFrom.environmentId,
         threadId: thread.delegatedFrom.threadId,
       };
-      // Mirrors delegatedUnderParent: a task whose parent is not listed keeps its own row.
+      // A missing or archived parent has no navigation row to highlight.
       if (findThread(parent)?.archivedAt !== null) return current;
     } else {
       return current;
@@ -1328,18 +1327,11 @@ export function createEnvironmentThreadShellAtoms(input: {
 
   let previousDelegatedUnderParent: ReadonlySet<string> = new Set();
   const delegatedUnderParentAtom = Atom.make((get) => {
-    const environmentIds = new Set(enabledEnvironmentIds(get(input.catalogValueAtom)));
+    const environmentIds = enabledEnvironmentIds(get(input.catalogValueAtom));
     const next = new Set<string>();
     for (const environmentId of environmentIds) {
       for (const thread of get(environmentThreadsAtom(environmentId))) {
-        const parent = thread.delegatedFrom;
-        if (
-          parent !== undefined &&
-          environmentIds.has(parent.environmentId) &&
-          // An archived parent leaves navigation; its task there stays listed on its own.
-          get(environmentThreadIndexAtom(parent.environmentId)).get(parent.threadId)?.archivedAt ===
-            null
-        ) {
+        if (thread.delegatedFrom !== undefined) {
           next.add(threadKey({ environmentId, threadId: thread.id }));
         }
       }
